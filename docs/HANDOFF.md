@@ -4,7 +4,7 @@ Updated by every pull request. The next Claude session starts here. This reposit
 
 ## State
 
-- Version 2.0.2 (pull request open): checked against the Plugin Handbook and the Plugins Team's common issues on
+- Version 2.0.2 (merged and uploaded to the WordPress.org review on 2026-11-29, waiting for the reviewer): checked against the Plugin Handbook and the Plugins Team's common issues on
   developer.wordpress.org, and against the WordPress Codex (its "I18n for WordPress Developers" still has rules of
   its own: no translatable string starts or ends with whitespace, sentences are translated whole with their
   `<strong>` inside and `wp_kses()` on output). The forms are handled on the screen's `load-{$hook_suffix}` action (not `admin_init`),
@@ -30,8 +30,9 @@ Updated by every pull request. The next Claude session starts here. This reposit
 
 ## Next steps
 
-1. Merge the 2.0.2 pull request, then (the owner's) upload the 2.0.2 zip at "Add your plugin" on WordPress.org and
-   reply to the review email thread, briefly.
+1. WordPress.org review: 2.0.2 is uploaded and the owner replies in the review email thread. The reviewer's next
+   round may raise more issues: fix them all in one pull request, bump the version, and give the owner the zip to
+   upload plus a brief reply. Do not send status requests (the review email asks not to, unless a month passes).
 2. After approval, releases go to the directory's SVN: a workflow for that comes once the plugin is approved.
 3. WordPress 7.2 is due on 2026-12-08: the next Compatibility run opens the issue "Compatibility check" for it.
 4. WooCommerce 11.6 will require PHP 8.1 (developer advisory of 2026-09-29). Raising `Requires PHP`, `Requires at
