@@ -10,11 +10,28 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Class SMFW_Admin_Page
  *
- * Pure presentation. All state changes happen earlier in the request on
- * `admin_init` (see SMFW_Exporter and SMFW_Importer); by the time this runs,
- * the work is done and there is only a queued notice to display.
+ * Pure presentation. Form submissions are handled before this screen
+ * renders (see SMFW_Plugin::register_menu()); an import then redirects back
+ * here, so the screen only has a queued notice to display.
  */
 class SMFW_Admin_Page {
+
+	/**
+	 * The markup allowed in the screen's translated strings.
+	 *
+	 * Emphasis stays inside the sentence it belongs to, so translators get
+	 * whole sentences; wp_kses() keeps a translation from adding other markup.
+	 *
+	 * @var array
+	 */
+	const INLINE_HTML = array( 'strong' => array() );
+
+	/**
+	 * The screen's hook suffix, as add_submenu_page() returned it.
+	 *
+	 * @var string
+	 */
+	private $hook_suffix = '';
 
 	/**
 	 * Register the submenu entry under WooCommerce.
@@ -23,10 +40,10 @@ class SMFW_Admin_Page {
 	 * `manage_options`: shop managers configure shipping, and they do not
 	 * hold `manage_options`.
 	 *
-	 * @return void
+	 * @return string|false The screen's hook suffix, or false without access.
 	 */
 	public function register_menu() {
-		add_submenu_page(
+		$this->hook_suffix = (string) add_submenu_page(
 			'woocommerce',
 			__( 'Shipping Migrator', 'shipping-migrator-for-woocommerce' ),
 			__( 'Shipping Migrator', 'shipping-migrator-for-woocommerce' ),
@@ -34,6 +51,8 @@ class SMFW_Admin_Page {
 			SMFW_PAGE_SLUG,
 			array( $this, 'render' )
 		);
+
+		return '' !== $this->hook_suffix ? $this->hook_suffix : false;
 	}
 
 	/**
@@ -46,7 +65,9 @@ class SMFW_Admin_Page {
 	 * @return void
 	 */
 	public function enqueue_assets( $hook_suffix ) {
-		if ( 'woocommerce_page_' . SMFW_PAGE_SLUG !== $hook_suffix ) {
+		// The suffix WordPress returned, not one built by hand: it depends on
+		// the parent menu's title, which a translation can change.
+		if ( '' === $this->hook_suffix || $this->hook_suffix !== $hook_suffix ) {
 			return;
 		}
 
@@ -152,21 +173,18 @@ class SMFW_Admin_Page {
 					<div class="smfw-options">
 						<label>
 							<input type="checkbox" name="smfw_dry_run" value="1" checked>
-							<strong><?php esc_html_e( 'Dry run', 'shipping-migrator-for-woocommerce' ); ?></strong>
-							<?php esc_html_e( '— preview what will be imported without making changes', 'shipping-migrator-for-woocommerce' ); ?>
+							<?php echo wp_kses( __( '<strong>Dry run</strong> — preview what will be imported without making changes', 'shipping-migrator-for-woocommerce' ), self::INLINE_HTML ); ?>
 						</label>
 						<label>
 							<input type="checkbox" name="smfw_skip_existing" value="1" checked>
-							<strong><?php esc_html_e( 'Skip existing zones', 'shipping-migrator-for-woocommerce' ); ?></strong>
-							<?php esc_html_e( "— don't duplicate zones that already exist (matched by name)", 'shipping-migrator-for-woocommerce' ); ?>
+							<?php echo wp_kses( __( "<strong>Skip existing zones</strong> — don't duplicate zones that already exist (matched by name)", 'shipping-migrator-for-woocommerce' ), self::INLINE_HTML ); ?>
 						</label>
 						<label>
 							<input type="checkbox" name="smfw_import_general" value="1">
-							<strong><?php esc_html_e( 'Import general shipping settings', 'shipping-migrator-for-woocommerce' ); ?></strong>
 							<?php
-							esc_html_e(
-								"— overwrite this site's selling/shipping country restrictions and other general options (leave unchecked to import only zones, methods and classes)",
-								'shipping-migrator-for-woocommerce'
+							echo wp_kses(
+								__( "<strong>Import general shipping settings</strong> — overwrite this site's selling/shipping country restrictions and other general options (leave unchecked to import only zones, methods and classes)", 'shipping-migrator-for-woocommerce' ),
+								self::INLINE_HTML
 							);
 							?>
 						</label>
@@ -187,41 +205,27 @@ class SMFW_Admin_Page {
 				<h2><?php esc_html_e( 'ℹ️ Notes', 'shipping-migrator-for-woocommerce' ); ?></h2>
 				<ul class="smfw-notes">
 					<li>
+						<?php echo wp_kses( __( 'Always run a <strong>dry run</strong> first to preview changes before committing.', 'shipping-migrator-for-woocommerce' ), self::INLINE_HTML ); ?>
+					</li>
+					<li>
 						<?php
-						printf(
-							/* translators: %s: the words "dry run", wrapped in <strong>. */
-							esc_html__( 'Always run a %s first to preview changes before committing.', 'shipping-migrator-for-woocommerce' ),
-							'<strong>' . esc_html__( 'dry run', 'shipping-migrator-for-woocommerce' ) . '</strong>'
+						echo wp_kses(
+							__( '<strong>Shipping class costs</strong> are automatically remapped between sites using slug matching. The import log shows each cost key that was rewritten. If a class cannot be matched, its cost is skipped and flagged with a warning.', 'shipping-migrator-for-woocommerce' ),
+							self::INLINE_HTML
 						);
 						?>
 					</li>
 					<li>
-						<strong><?php esc_html_e( 'Shipping class costs', 'shipping-migrator-for-woocommerce' ); ?></strong>
 						<?php
-						esc_html_e(
-							'are automatically remapped between sites using slug matching. The import log shows each cost key that was rewritten. If a class cannot be matched, the key is kept as-is and flagged with a warning.',
-							'shipping-migrator-for-woocommerce'
-						);
-						?>
-					</li>
-					<li>
-						<strong><?php esc_html_e( 'Zone 0', 'shipping-migrator-for-woocommerce' ); ?></strong>
-						<?php
-						esc_html_e(
-							'("Locations not covered by your other zones") always exists — the plugin imports its methods but will not duplicate the zone itself.',
-							'shipping-migrator-for-woocommerce'
+						echo wp_kses(
+							__( '<strong>Zone 0</strong> ("Locations not covered by your other zones") always exists — the plugin imports its methods but will not duplicate the zone itself.', 'shipping-migrator-for-woocommerce' ),
+							self::INLINE_HTML
 						);
 						?>
 					</li>
 					<li><?php esc_html_e( 'WooCommerce shipping transients are cleared automatically after an import.', 'shipping-migrator-for-woocommerce' ); ?></li>
 					<li>
-						<?php
-						printf(
-							/* translators: %s: the word "not", wrapped in <strong>. */
-							esc_html__( 'This plugin does %s delete any existing shipping configuration — it only adds to it.', 'shipping-migrator-for-woocommerce' ),
-							'<strong>' . esc_html__( 'not', 'shipping-migrator-for-woocommerce' ) . '</strong>'
-						);
-						?>
+						<?php echo wp_kses( __( 'This plugin does <strong>not</strong> delete any existing shipping configuration — it only adds to it.', 'shipping-migrator-for-woocommerce' ), self::INLINE_HTML ); ?>
 					</li>
 				</ul>
 			</div>

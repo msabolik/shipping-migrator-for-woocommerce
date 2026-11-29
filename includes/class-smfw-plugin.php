@@ -76,26 +76,40 @@ class SMFW_Plugin {
 	/**
 	 * Register every hook the plugin uses.
 	 *
-	 * Export and import both listen on `admin_init` rather than on a form
-	 * action, because `admin_init` runs before any output — which the export
-	 * needs in order to send download headers. Each handler checks its own
-	 * nonce and returns immediately when the request is not for it, so the
-	 * cost on an unrelated admin page load is one isset() call.
-	 *
 	 * @return void
 	 */
 	private function register_hooks() {
-		add_action( 'admin_menu', array( $this->admin_page, 'register_menu' ) );
+		add_action( 'admin_menu', array( $this, 'register_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this->admin_page, 'enqueue_assets' ) );
-
-		add_action( 'admin_init', array( $this->exporter, 'maybe_handle_request' ) );
-		add_action( 'admin_init', array( $this->importer, 'maybe_handle_request' ) );
 
 		// "Settings" shortcut on the Plugins screen.
 		add_filter(
 			'plugin_action_links_' . plugin_basename( SMFW_PLUGIN_FILE ),
 			array( $this, 'add_action_links' )
 		);
+	}
+
+	/**
+	 * Add the admin screen and attach the form handlers to it.
+	 *
+	 * The handlers run on the screen's `load-{$hook_suffix}` action, as the
+	 * Plugin Handbook recommends for forms on a custom admin page: it fires
+	 * only for this screen, after WordPress has checked the menu capability
+	 * and before any output, so the export can send download headers and the
+	 * import can redirect. Each handler returns at once when the request is
+	 * not its form.
+	 *
+	 * @return void
+	 */
+	public function register_menu() {
+		$hook_suffix = $this->admin_page->register_menu();
+
+		if ( ! $hook_suffix ) {
+			return;
+		}
+
+		add_action( 'load-' . $hook_suffix, array( $this->exporter, 'maybe_handle_request' ) );
+		add_action( 'load-' . $hook_suffix, array( $this->importer, 'maybe_handle_request' ) );
 	}
 
 	/**

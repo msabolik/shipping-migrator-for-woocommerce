@@ -45,10 +45,12 @@ Every rewritten key is reported in the import log:
 ```
 ↔ class_cost_42 → class_cost_17 (class "fragile", cost: 5.00)
 ↔ class_cost_51 → class_cost_23 (class "bulky", cost: 12.00)
-⚠ class_cost_88 (class "cold-chain") — no matching class on target site, kept as-is
+⚠ class_cost_88 (class "cold-chain") — no matching class on target site, skipped
 ```
 
-Keys that can't be resolved are **left untouched and flagged** rather than dropped. Dropping them would silently delete a pricing rule; leaving them means the mismatch is visible in the WooCommerce UI and can be fixed by hand.
+Keys that can't be resolved are **skipped and flagged**. Kept under the old ID, a cost would apply to whatever class happens to have that ID on the target site, or to none. The log line tells you which cost to set by hand.
+
+Every other value in the file is checked before it is stored, too: method settings with each method's own WooCommerce field validation, general options against the values WooCommerce allows, and locations, method types and classes against what exists on the target site. Anything that fails is skipped and listed in the log.
 
 ## What it handles
 
@@ -112,7 +114,7 @@ On the target site, go to the same screen, upload the file, and choose your opti
 | **Skip existing zones** | ✅ On | Won't duplicate a zone whose name already exists |
 | **Import general shipping settings** | ⬜ Off | Overwrites shipping/selling country restrictions |
 
-**Always dry-run first.** The log is identical to what a real run produces, so it's an exact preview rather than a summary.
+**Always dry-run first.** The log lists every class, zone, location and method that a real run would create or skip. Only the per-setting lines (each remapped class cost, each value that fails validation) need the new method to exist, so they appear in the real run's log.
 
 ### What happens on re-import
 
@@ -147,7 +149,7 @@ Zone 0 is special-cased throughout. `WC_Shipping_Zones::get_zones()` omits it be
 - **Shipping classes are matched by slug.** Renaming a class between sites is fine; changing its slug isn't.
 - **Product-to-class assignments are not migrated.** The plugin moves shipping *configuration*, not catalogue data. It creates the classes and rewires the per-class costs, but which products belong to which class is a product-level taxonomy relationship, and products are outside this plugin's scope. After importing, assign products to their classes with your usual product import, or in bulk from **Products → All Products**.
 - **Existing classes are skipped, not updated.** If a class with the same slug already exists on the target, its name and description are left as they are. The slug is what the cost remapping needs, so a mismatched label is cosmetic — but it won't be reconciled for you.
-- **Third-party method settings are copied verbatim.** If a paid shipping plugin stores its own references to local IDs — carrier accounts, package templates — those aren't remapped. Only `class_cost_*` keys are understood.
+- **Third-party method settings are validated, not remapped.** They go through the method's own field validation like any other, but if a shipping plugin stores its own references to local IDs — carrier accounts, package templates — those aren't rewritten. Only `class_cost_*` keys are understood.
 - **Nothing is ever updated in place.** The import creates or skips; it never reconciles. Re-importing after changing a rate on the source will not update the target — the zone matches by name, gets skipped, and the changed method is never read. To apply changes, delete the zone on the target first, then import.
 - **Zone 0 duplicate guard is by method type, not instance.** Zone 0 always exists, so "Skip existing zones" cannot protect it. Instead, a method is skipped if the zone already contains one of that type — which makes re-import safe, but means that if zone 0 already has a flat rate and the file brings two, neither is added. Skipping is the safe direction to fail: a missing method is visible in the shipping settings, a silently duplicated rate is not.
 - **Method instances are always added, never updated.** Re-importing into a named zone that is not skipped adds a second copy of each method.
@@ -158,11 +160,12 @@ Zone 0 is special-cased throughout. `WC_Shipping_Zones::get_zones()` omits it be
 ```
 shipping-migrator-for-woocommerce/
 ├── shipping-migrator-for-woocommerce.php   Bootstrap: header, constants, guards, boot
-├── uninstall.php                   Removes the plugin's transient on deletion
+├── uninstall.php                   Removes the notice transient on deletion
 ├── includes/
 │   ├── class-smfw-plugin.php       Wires hooks, owns the collaborators
 │   ├── class-smfw-exporter.php     Reads config, streams the JSON download
 │   ├── class-smfw-importer.php     Parses JSON, writes config, remaps IDs
+│   ├── class-smfw-import-sanitizer.php  Sanitises and validates the imported data
 │   ├── class-smfw-admin-page.php   Renders the settings screen
 │   └── class-smfw-notices.php      One-shot admin notice storage
 ├── assets/css/admin.css            Admin screen styles
@@ -171,7 +174,9 @@ shipping-migrator-for-woocommerce/
 
 ## Security notes
 
-- Both handlers verify a nonce **and** the `manage_woocommerce` capability. A nonce proves the request came from the form; the capability check proves the user is allowed to do it. Both are required.
+- Both handlers run only on the plugin's own screen and verify a nonce (`check_admin_referer()`) **and** the `manage_woocommerce` capability. A nonce proves the request came from the form; the capability check proves the user is allowed to do it. Both are required.
+- The import redirects back to the screen when it is done (Post/Redirect/Get), so reloading the result never submits the file again.
+- Every value in an import file is sanitised when the file is read and validated against the site before it is stored.
 - Uploads are validated with `is_uploaded_file()` before being read, so a crafted request can't point the reader at an arbitrary server path.
 - The importer only accepts general option keys from the exporter's allowlist, so a hand-edited JSON file can't be used to write arbitrary rows into `wp_options`.
 - The one direct database write is prefix-correct and format-bound.

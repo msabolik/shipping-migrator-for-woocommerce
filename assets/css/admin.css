@@ -80,6 +80,11 @@
 	overflow-y: auto;
 }
 
+/* Keep the log's indentation, which shows a zone's methods and settings. */
+.smfw-notice-log p {
+	white-space: pre-wrap;
+}
+
 .smfw-notes {
 	list-style: disc;
 	margin-left: 20px;

@@ -4,12 +4,19 @@ Updated by every pull request. The next Claude session starts here. This reposit
 
 ## State
 
-- Version 2.0.1 (pull request open): the WordPress.org review's first round asked for every imported value to be
-  sanitised and validated. `includes/class-smfw-import-sanitizer.php` does it in two passes: right after the file is
-  decoded (format fields only, typed, strings sanitised), and before each write against the site (method settings
-  through the method's own WooCommerce field validators, general options against WooCommerce's allowed values, zone
-  locations, method types). Tested on WordPress 7.1 + WooCommerce 11.3 with WP_DEBUG: export, dry run and import of
-  a clean file and of a hand-edited file with invalid and hostile values; Plugin Check finds no errors.
+- Version 2.0.2 (pull request open): checked against the Plugin Handbook and the Plugins Team's common issues on
+  developer.wordpress.org, and against the WordPress Codex (its "I18n for WordPress Developers" still has rules of
+  its own: no translatable string starts or ends with whitespace, sentences are translated whole with their
+  `<strong>` inside and `wp_kses()` on output). The forms are handled on the screen's `load-{$hook_suffix}` action (not `admin_init`),
+  nonces with `check_admin_referer()`, the import ends in a redirect (Post/Redirect/Get), the notice transient is per
+  user (`smfw_admin_notice_<user id>`), the plugin loads only when `is_admin()`, the header description is under 140
+  characters, and the readme, README and admin screen no longer say that an unmatched class cost is kept. Tested on
+  WordPress 7.1 + WooCommerce 11.3 with WP_DEBUG: export, expired nonce, a user without access, dry run and import
+  with the redirect, per-user notices, a hostile file, front-end loading, uninstall; Plugin Check finds no errors.
+- Version 2.0.1 (merged 2026-11-28): every imported value is sanitised and validated.
+  `includes/class-smfw-import-sanitizer.php` does it in two passes: right after the file is decoded (format fields
+  only, typed, strings sanitised), and before each write against the site (method settings through the method's own
+  WooCommerce field validators, general options against WooCommerce's allowed values, zone locations, method types).
 - Version 2.0.0 (released 2026-11-24): renamed from "WC Shipping Migrator" (slug `wc-shipping-migrator`, prefix `wcsm`) to
   "Shipping Migrator for WooCommerce" (slug and text domain `shipping-migrator-for-woocommerce`, prefix `smfw`), for
   the WordPress.org plugin directory, whose rules keep "WC" out of plugin names and slugs. The export format id stays
@@ -23,7 +30,7 @@ Updated by every pull request. The next Claude session starts here. This reposit
 
 ## Next steps
 
-1. Merge the 2.0.1 pull request, then (the owner's) upload the 2.0.1 zip at "Add your plugin" on WordPress.org and
+1. Merge the 2.0.2 pull request, then (the owner's) upload the 2.0.2 zip at "Add your plugin" on WordPress.org and
    reply to the review email thread, briefly.
 2. After approval, releases go to the directory's SVN: a workflow for that comes once the plugin is approved.
 3. WordPress 7.2 is due on 2026-12-08: the next Compatibility run opens the issue "Compatibility check" for it.

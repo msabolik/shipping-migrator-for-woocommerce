@@ -16,10 +16,22 @@ defined( 'ABSPATH' ) || exit;
  * destructive half was left out deliberately.
  *
  * Every run builds a human-readable log which is handed to SMFW_Notices and
- * displayed on the next page load. In dry-run mode the same log is produced
- * without any writes, which makes it a preview of exactly what would happen.
+ * displayed when the request redirects back to the screen. A dry run logs
+ * every class, zone, location and method a real run would create or skip,
+ * without any writes. Only the per-setting lines need the new method, so
+ * they appear in the real run's log.
  */
 class SMFW_Importer {
+
+	/**
+	 * Indentation of a method's lines in the log.
+	 *
+	 * Kept out of the translatable strings, which must not start or end with
+	 * whitespace; the log keeps it on screen (see assets/css/admin.css).
+	 *
+	 * @var string
+	 */
+	const INDENT = '  ';
 
 	/**
 	 * Accumulated log lines for this run.
@@ -62,8 +74,9 @@ class SMFW_Importer {
 	/**
 	 * Handle an import request.
 	 *
-	 * Same guard pattern as the exporter: return silently unless this exact
-	 * request is an authorised import POST.
+	 * Same guard pattern as the exporter. The request always ends in a
+	 * redirect back to the screen (Post/Redirect/Get), which shows the queued
+	 * log: reloading the screen then cannot post the file a second time.
 	 *
 	 * @return void
 	 */
@@ -72,14 +85,10 @@ class SMFW_Importer {
 			return;
 		}
 
-		$nonce = sanitize_text_field( wp_unslash( $_POST['smfw_import_nonce'] ) );
-
-		if ( ! wp_verify_nonce( $nonce, 'smfw_import' ) ) {
-			return;
-		}
+		check_admin_referer( 'smfw_import', 'smfw_import_nonce' );
 
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			return;
+			wp_die( esc_html__( 'You do not have permission to import shipping settings.', 'shipping-migrator-for-woocommerce' ), 403 );
 		}
 
 		// Checkbox state. Unchecked boxes are absent from $_POST entirely,
@@ -103,12 +112,13 @@ class SMFW_Importer {
 
 		$data = $this->read_uploaded_file( $file );
 
-		if ( null === $data ) {
-			// read_uploaded_file() has already queued an explanatory notice.
-			return;
+		// On null, read_uploaded_file() has already queued an explanatory notice.
+		if ( null !== $data ) {
+			$this->run( $data );
 		}
 
-		$this->run( $data );
+		wp_safe_redirect( admin_url( 'admin.php?page=' . SMFW_PAGE_SLUG ) );
+		exit;
 	}
 
 	/**
@@ -439,9 +449,9 @@ class SMFW_Importer {
 			// These checks come before the dry-run branch so the preview
 			// reports exactly what a real run would do.
 			if ( ! SMFW_Import_Sanitizer::is_known_method( $method_data['method_id'] ) ) {
-				$this->log[] = sprintf(
+				$this->log[] = self::INDENT . sprintf(
 					/* translators: 1: method title, 2: method ID. */
-					esc_html__( '  ⏭ Method "%1$s" (%2$s) is not available on this site — skipped.', 'shipping-migrator-for-woocommerce' ),
+					esc_html__( '⏭ Method "%1$s" (%2$s) is not available on this site — skipped.', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $method_data['title'] ),
 					esc_html( $method_data['method_id'] )
 				);
@@ -449,9 +459,9 @@ class SMFW_Importer {
 			}
 
 			if ( $guard_duplicates && in_array( $method_data['method_id'], $existing_method_ids, true ) ) {
-				$this->log[] = sprintf(
+				$this->log[] = self::INDENT . sprintf(
 					/* translators: 1: method title, 2: method ID. */
-					esc_html__( '  ⏭ Method "%1$s" (%2$s) already present in this zone — skipped to avoid a duplicate.', 'shipping-migrator-for-woocommerce' ),
+					esc_html__( '⏭ Method "%1$s" (%2$s) already present in this zone — skipped to avoid a duplicate.', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $method_data['title'] ),
 					esc_html( $method_data['method_id'] )
 				);
@@ -459,9 +469,9 @@ class SMFW_Importer {
 			}
 
 			if ( $this->dry_run ) {
-				$this->log[] = sprintf(
+				$this->log[] = self::INDENT . sprintf(
 					/* translators: 1: method ID, 2: method title. */
-					esc_html__( '  🔍 Would add method "%1$s" — %2$s', 'shipping-migrator-for-woocommerce' ),
+					esc_html__( '🔍 Would add method "%1$s" — %2$s', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $method_data['method_id'] ),
 					esc_html( $method_data['title'] )
 				);
@@ -473,9 +483,9 @@ class SMFW_Importer {
 			$instance_id = $zone->add_shipping_method( $method_data['method_id'] );
 
 			if ( ! $instance_id ) {
-				$this->log[] = sprintf(
+				$this->log[] = self::INDENT . sprintf(
 					/* translators: %s: method ID. */
-					esc_html__( '  ❌ Failed to add method "%s"', 'shipping-migrator-for-woocommerce' ),
+					esc_html__( '❌ Failed to add method "%s"', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $method_data['method_id'] )
 				);
 				continue;
@@ -498,7 +508,7 @@ class SMFW_Importer {
 				$settings = SMFW_Import_Sanitizer::validate_method_settings( $method, $settings, $remap_log );
 
 				foreach ( $remap_log as $entry ) {
-					$this->log[] = '      ↔ ' . $entry;
+					$this->log[] = self::INDENT . self::INDENT . '↔ ' . $entry;
 				}
 
 				update_option( $method->get_instance_option_key(), $settings, 'yes' );
@@ -506,9 +516,9 @@ class SMFW_Importer {
 
 			$this->set_method_state( $instance_id, $method_data );
 
-			$this->log[] = sprintf(
+			$this->log[] = self::INDENT . sprintf(
 				/* translators: 1: method title, 2: method ID, 3: enabled or disabled. */
-				esc_html__( '  ✅ Added method "%1$s" (%2$s) — %3$s', 'shipping-migrator-for-woocommerce' ),
+				esc_html__( '✅ Added method "%1$s" (%2$s) — %3$s', 'shipping-migrator-for-woocommerce' ),
 				esc_html( $method_data['title'] ),
 				esc_html( $method_data['method_id'] ),
 				$this->is_method_enabled( $method_data )

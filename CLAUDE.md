@@ -126,6 +126,6 @@ Public, so write it for any reader:
 - The version bump and the `CHANGELOG.md` entry, and any licensing note (new third-party code: its `CREDITS.md`
   line).
 
-The owner's merge lines go in your reply in the chat, not in the pull request: on his PC `merge-pr.sh
+The owner's merge lines go in your reply in the chat, not in the pull request: on his PC `scripts/merge-pr.sh
 msabolik/shipping-migrator-for-woocommerce <n>` from his devops folder, on his phone
 `merge shipping-migrator-for-woocommerce <n>`.

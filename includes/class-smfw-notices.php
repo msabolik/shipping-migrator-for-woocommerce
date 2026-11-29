@@ -10,24 +10,23 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Class SMFW_Notices
  *
- * Import and export both run on `admin_init`, which fires before any output.
- * The import in particular finishes with a long log that we want to show on
- * the plugin screen — but by the time the screen renders, the request that
- * produced the log has already ended (the form POSTs and then the page
- * reloads).
+ * The import finishes with a log to show on the plugin screen, but it ends
+ * in a redirect back to that screen, so the screen is rendered by the next
+ * request.
  *
- * A short-lived transient carries the message across that boundary. It is
- * deliberately one-shot: read once, then deleted, so a refresh does not
- * redisplay a stale import log.
+ * A short-lived transient carries the message across that boundary, one per
+ * user, so two people working in the same store never see, or overwrite,
+ * each other's log. It is deliberately one-shot: read once, then deleted, so
+ * a refresh does not redisplay a stale import log.
  */
 class SMFW_Notices {
 
 	/**
-	 * Transient key holding the pending notice.
+	 * Transient key prefix; the user ID completes it.
 	 *
 	 * @var string
 	 */
-	const TRANSIENT_KEY = 'smfw_admin_notice';
+	const TRANSIENT_PREFIX = 'smfw_admin_notice_';
 
 	/**
 	 * How long a queued notice survives if never displayed, in seconds.
@@ -50,7 +49,7 @@ class SMFW_Notices {
 	 */
 	public static function add( $message, $type = 'success' ) {
 		set_transient(
-			self::TRANSIENT_KEY,
+			self::transient_key(),
 			array(
 				'message' => $message,
 				'type'    => $type,
@@ -66,13 +65,22 @@ class SMFW_Notices {
 	 *                     no notice is queued.
 	 */
 	public static function pull() {
-		$notice = get_transient( self::TRANSIENT_KEY );
+		$notice = get_transient( self::transient_key() );
 
 		if ( $notice ) {
 			// Consume immediately so a page refresh does not repeat it.
-			delete_transient( self::TRANSIENT_KEY );
+			delete_transient( self::transient_key() );
 		}
 
 		return $notice;
+	}
+
+	/**
+	 * The current user's transient key.
+	 *
+	 * @return string
+	 */
+	private static function transient_key() {
+		return self::TRANSIENT_PREFIX . get_current_user_id();
 	}
 }

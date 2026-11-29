@@ -2,8 +2,8 @@
 /**
  * Plugin Name:          Shipping Migrator for WooCommerce
  * Plugin URI:           https://github.com/msabolik/shipping-migrator-for-woocommerce
- * Description:          Export and import WooCommerce shipping zones, methods, classes and settings between sites. Remaps shipping class cost keys so per-class rates survive the transfer.
- * Version:              2.0.1
+ * Description:          Export and import WooCommerce shipping zones, methods, classes and settings, with per-class costs remapped to the target site.
+ * Version:              2.0.2
  * Requires at least:    6.0
  * Requires PHP:         7.4
  * Author:               Marko Sabolić
@@ -67,7 +67,7 @@
  * includes/class-smfw-import-sanitizer.php  Sanitises and validates the imported data.
  * includes/class-smfw-admin-page.php   Renders the settings screen markup.
  * includes/class-smfw-notices.php      Stores/reads the one-shot admin notice.
- * uninstall.php                        Removes the transient on deletion.
+ * uninstall.php                        Removes the notice transient on deletion.
  */
 
 // Block direct file access. Every PHP file in the plugin carries this guard:
@@ -80,7 +80,7 @@ defined( 'ABSPATH' ) || exit;
  * Used for cache busting the admin stylesheet and stamped into export files
  * so an importer can tell which version produced the data.
  */
-define( 'SMFW_VERSION', '2.0.1' );
+define( 'SMFW_VERSION', '2.0.2' );
 
 /** Absolute path to the main plugin file, for hooks that need it. */
 define( 'SMFW_PLUGIN_FILE', __FILE__ );
@@ -130,6 +130,9 @@ add_action( 'before_woocommerce_init', 'smfw_declare_woocommerce_compatibility' 
 /**
  * Boot the plugin once all plugins are loaded.
  *
+ * Everything the plugin does happens on its own admin screen, so nothing is
+ * loaded for the front end, REST requests, cron or WP-CLI.
+ *
  * WooCommerce must be present before we can reference WC_Shipping_Zone and
  * friends. The `Requires Plugins: woocommerce` header stops WordPress 6.5+
  * from activating this plugin without WooCommerce, but that header is
@@ -139,6 +142,10 @@ add_action( 'before_woocommerce_init', 'smfw_declare_woocommerce_compatibility' 
  * @return void
  */
 function smfw_bootstrap() {
+	if ( ! is_admin() ) {
+		return;
+	}
+
 	if ( ! class_exists( 'WooCommerce' ) ) {
 		add_action( 'admin_notices', 'smfw_missing_woocommerce_notice' );
 		return;

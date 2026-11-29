@@ -46,10 +46,8 @@ class SMFW_Exporter {
 	/**
 	 * Handle an export request.
 	 *
-	 * Runs on `admin_init`, which is early enough that no output has been
-	 * sent and we can still set download headers. The method returns silently
-	 * unless this specific request is a valid, authorised export POST — that
-	 * is what keeps it from interfering with every other admin page load.
+	 * Runs on the screen's load action, before any output, so download headers
+	 * can still be sent. Returns at once unless the request is the export form.
 	 *
 	 * @return void
 	 */
@@ -59,19 +57,14 @@ class SMFW_Exporter {
 			return;
 		}
 
-		// wp_unslash() first because WordPress adds slashes to all superglobals;
-		// verifying the slashed value would fail on some nonces.
-		$nonce = sanitize_text_field( wp_unslash( $_POST['smfw_export_nonce'] ) );
+		// The nonce proves the request came from our form (CSRF protection).
+		// On failure this stops with WordPress's own "link expired" screen.
+		check_admin_referer( 'smfw_export', 'smfw_export_nonce' );
 
-		// Nonce proves the request came from our form (CSRF protection).
-		if ( ! wp_verify_nonce( $nonce, 'smfw_export' ) ) {
-			return;
-		}
-
-		// Capability proves the *user* is allowed to do this. Nonces are not
-		// authorisation — both checks are required.
+		// The capability proves the *user* may do this. A nonce is not
+		// authorisation: both checks are required.
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			return;
+			wp_die( esc_html__( 'You do not have permission to export shipping settings.', 'shipping-migrator-for-woocommerce' ), 403 );
 		}
 
 		$this->stream_export();
@@ -110,7 +103,6 @@ class SMFW_Exporter {
 		nocache_headers();
 		header( 'Content-Type: application/json; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="' . $filename . '"' );
-		header( 'Expires: 0' );
 
 		// JSON_PRETTY_PRINT keeps the file diffable and human-reviewable, which
 		// matters when someone wants to sanity-check it before importing.
@@ -219,8 +211,7 @@ class SMFW_Exporter {
 			 * depending on when the object was built, so read the option
 			 * directly — it is the source of truth.
 			 */
-			$option_key      = 'woocommerce_' . $method->id . '_' . $method->instance_id . '_settings';
-			$instance_option = get_option( $option_key, array() );
+			$instance_option = get_option( $method->get_instance_option_key(), array() );
 
 			$methods[] = array(
 				// e.g. flat_rate, free_shipping, local_pickup.

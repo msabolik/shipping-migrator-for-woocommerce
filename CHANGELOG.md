@@ -5,6 +5,43 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.2] — 2026-11-29
+
+Checked against the Plugin Handbook and the Plugins Team's list of common
+issues on developer.wordpress.org, and against the WordPress Codex.
+
+### Changed
+- The export and import forms are handled on the screen's own
+  `load-{$hook_suffix}` action, as the Plugin Handbook recommends for forms on
+  a custom admin page, instead of on `admin_init` for every admin request.
+- The import ends with a redirect back to the screen (Post/Redirect/Get), so
+  reloading the result does not submit the file again.
+- Nonces are checked with `check_admin_referer()`: an expired or forged form
+  shows WordPress's "link expired" screen (403) instead of doing nothing, and a
+  user without the capability gets a 403 message.
+- The admin notice is stored per user.
+- The plugin loads only in the admin area (`is_admin()`).
+- The admin stylesheet is matched against the hook suffix WordPress returned
+  for the screen rather than one built by hand.
+- The export reads each method's settings through
+  `WC_Shipping_Method::get_instance_option_key()`.
+- The plugin header's description is shorter than the 140 characters the
+  Handbook allows.
+- `uninstall.php` no longer switches to every site of a network: the notice
+  transient expires within a minute and WordPress removes it.
+- The screen's labels and notes are translatable as whole sentences, with
+  their emphasis inside the string (kept safe with `wp_kses()`), instead of
+  separately translated fragments joined together, as the Codex's "I18n for
+  WordPress Developers" asks.
+- No translatable string starts with spaces any more: the indentation of a
+  zone's method lines in the import log is added outside the translation.
+
+### Fixed
+- The import log's indentation of methods and their settings now shows; the
+  screen used to collapse it.
+- The readme and the admin screen's notes still said that a per-class cost
+  whose class cannot be matched is kept; since 2.0.1 it is skipped.
+
 ## [2.0.1] — 2026-11-28
 
 ### Changed
