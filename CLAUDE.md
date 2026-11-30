@@ -108,8 +108,10 @@ minimal and modern.
   version constant, `readme.txt` (`Stable tag`) and adds a `CHANGELOG.md` entry (Keep a Changelog).
 - Database changes run on version change through an upgrade routine, never on every request. Uninstalling removes
   only the plugin's own data, never the data it manages for WooCommerce.
-- Releases (tag `vX.Y.Z`, a GitHub release with the plugin zip, and the WordPress.org release) are the owner's.
-  `.gitattributes` keeps the repository-only files (`.github/`, `docs/`, `CLAUDE.md`, `CREDITS.md`) out of the
+- Releases are the owner's: he publishes a GitHub release for the tag `vX.Y.Z`, and
+  `.github/workflows/wordpress-org.yml` then releases that version to WordPress.org (SVN `trunk/` and
+  `tags/X.Y.Z`) and attaches the plugin zip to the GitHub release. It refuses a version that does not match the header,
+  `SMFW_VERSION` and `Stable tag`, or one already in the directory. `.gitattributes` keeps the repository-only files (`.github/`, `docs/`, `CLAUDE.md`, `CREDITS.md`) out of the
   release archive; each bundled library keeps its own license file there.
 
 ## Steps only the owner can do

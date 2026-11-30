@@ -4,7 +4,7 @@ Updated by every pull request. The next Claude session starts here. This reposit
 
 ## State
 
-- Version 2.0.2 (merged and uploaded to the WordPress.org review on 2026-11-29, waiting for the reviewer): checked against the Plugin Handbook and the Plugins Team's common issues on
+- Version 2.0.2 (approved on WordPress.org on 2026-11-30, not yet released there): checked against the Plugin Handbook and the Plugins Team's common issues on
   developer.wordpress.org, and against the WordPress Codex (its "I18n for WordPress Developers" still has rules of
   its own: no translatable string starts or ends with whitespace, sentences are translated whole with their
   `<strong>` inside and `wp_kses()` on output). The forms are handled on the screen's `load-{$hook_suffix}` action (not `admin_init`),
@@ -27,14 +27,19 @@ Updated by every pull request. The next Claude session starts here. This reposit
   values, WPCS, WordPress's Plugin Check on the release zip).
 - Tested up to WordPress 7.1 and WooCommerce 11.3 (read: the WordPress 7.0 and 7.1 field guides and the WooCommerce
   developer advisories from 9.0 to 11.3; nothing touches the APIs this plugin uses).
+- Releases reach WordPress.org through `.github/workflows/wordpress-org.yml` (`.github/wordpress-org-release.sh`),
+  tested against a local SVN repository: a first release and a second one that removes a file go through; a
+  version already released and one that does not match the plugin are refused.
 - `CLAUDE.md`: no claude.ai session links in commits, pull requests, issues or comments (2026-11-30).
 
 ## Next steps
 
-1. WordPress.org review: 2.0.2 is uploaded and the owner replies in the review email thread. The reviewer's next
-   round may raise more issues: fix them all in one pull request, bump the version, and give the owner the zip to
-   upload plus a brief reply. Do not send status requests (the review email asks not to, unless a month passes).
-2. After approval, releases go to the directory's SVN: a workflow for that comes once the plugin is approved.
+1. The plugin is approved on WordPress.org (2026-11-30). Releasing is publishing a GitHub release for the tag
+   `vX.Y.Z`: `.github/workflows/wordpress-org.yml` puts it in SVN (`trunk/` and `tags/X.Y.Z`) and attaches the zip.
+   Its SVN password is the secret `SVN_PASSWORD` of the environment `wordpress-org` (release tags `v*` only), set
+   by the owner. The first release through it is 2.0.2.
+2. The directory page has no banner, icon or screenshots yet: they go in SVN's `assets/` folder (the Plugin
+   Assets handbook page), which this workflow does not touch. Adding them is the owner's choice.
 3. WordPress 7.2 is due on 2026-12-08: the next Compatibility run opens the issue "Compatibility check" for it.
 4. WooCommerce 11.6 will require PHP 8.1 (developer advisory of 2026-09-29). Raising `Requires PHP`, `Requires at
    least` (6.0) or `WC requires at least` (7.0) is the owner's decision.

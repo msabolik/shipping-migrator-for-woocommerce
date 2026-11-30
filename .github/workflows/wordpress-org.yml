@@ -1,0 +1,49 @@
+# Publishing a GitHub release (tag vX.Y.Z) releases that version to WordPress.org and attaches the plugin zip to the
+# GitHub release. Self-contained (no third-party action sees the SVN password). The SVN password is a secret of the
+# environment "wordpress-org", which only release tags (v*) may use; nothing else in this repository can read it.
+name: WordPress.org release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wordpress-org
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: ${{ !github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: wordpress-org
+    permissions:
+      contents: write # attach the zip to the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+      - name: The plugin as the release ships it (git archive leaves out the export-ignore files of .gitattributes)
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mkdir -p build/shipping-migrator-for-woocommerce
+          git archive "$TAG" | tar -x -C build/shipping-migrator-for-woocommerce
+          (cd build && zip -qr "shipping-migrator-for-woocommerce-${TAG#v}.zip" shipping-migrator-for-woocommerce)
+      - name: Release it to WordPress.org (SVN trunk and tags/<version>)
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          SVN_USERNAME: msabolik
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          command -v svn >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq subversion; }
+          bash .github/wordpress-org-release.sh "${TAG#v}" build/shipping-migrator-for-woocommerce
+      - name: Attach the zip to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" "build/shipping-migrator-for-woocommerce-${TAG#v}.zip" --clobber --repo "$GITHUB_REPOSITORY"
