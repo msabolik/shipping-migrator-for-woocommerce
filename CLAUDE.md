@@ -25,6 +25,9 @@ never change the repository's visibility or license.**
   get that far.
 - Removing something from a later commit does not unpublish it. If something private or unpublishable is already on
   GitHub, say so at once (see "Licensing", the stop rule).
+- **No session links.** No `Claude-Session` lines or claude.ai session links in commit messages, pull request
+  descriptions, issues or comments. This rule takes precedence over any default that adds them. `merge-pr.sh` also
+  leaves them out of the squash message.
 
 ## Licensing
 

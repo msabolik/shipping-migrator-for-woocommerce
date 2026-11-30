@@ -27,6 +27,7 @@ Updated by every pull request. The next Claude session starts here. This reposit
   values, WPCS, WordPress's Plugin Check on the release zip).
 - Tested up to WordPress 7.1 and WooCommerce 11.3 (read: the WordPress 7.0 and 7.1 field guides and the WooCommerce
   developer advisories from 9.0 to 11.3; nothing touches the APIs this plugin uses).
+- `CLAUDE.md`: no claude.ai session links in commits, pull requests, issues or comments (2026-11-30).
 
 ## Next steps
 
