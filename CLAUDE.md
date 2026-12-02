@@ -101,6 +101,12 @@ minimal and modern.
   values in the same pull request, whose description lists what you read and how to test it on a site with those
   versions (the owner tests there before he merges). Never raise them without that reading. A new WPCS release:
   update the pinned commits in `.github/wpcs.sh` and fix the findings it adds.
+- **Checked against the docs:** before a change reaches a release, in its pull request, check every WordPress
+  function, hook, class and API that the diff adds or changes against <https://developer.wordpress.org/> (Code
+  Reference; the Plugin, Block Editor, REST API, Common APIs and Coding Standards handbooks). Use
+  <https://codex.wordpress.org/> for anything not covered there; where the two differ, developer.wordpress.org wins.
+  Confirm the signature is current, nothing is deprecated, the "since" version is within the header's `Requires at
+  least`, and escaping, sanitising, nonces and capability checks follow the docs.
 
 ## Versions and releases
 
@@ -130,6 +136,8 @@ Public, so write it for any reader:
 - How to test it on a WordPress site (with WooCommerce when the plugin extends it), with exact screens and steps.
 - The version bump and the `CHANGELOG.md` entry, and any licensing note (new third-party code: its `CREDITS.md`
   line).
+- A "WordPress docs check" section: what you checked against the docs ("Checked against the docs" above), each with
+  its link, or "No WordPress code changed".
 
 The owner's merge lines go in your reply in the chat, not in the pull request: on his PC `scripts/merge-pr.sh
 msabolik/shipping-migrator-for-woocommerce <n>` from his devops folder, on his phone
