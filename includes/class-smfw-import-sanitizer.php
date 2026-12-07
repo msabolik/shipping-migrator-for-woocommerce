@@ -49,6 +49,7 @@ class SMFW_Import_Sanitizer {
 	 */
 	public static function sanitize_payload( array $data, array &$log = array() ) {
 		$payload = array(
+			'number_format'     => self::sanitize_number_format( $data, $log ),
 			'shipping_classes'  => array(),
 			'shipping_zones'    => array(),
 			'shipping_settings' => array(),
@@ -153,22 +154,29 @@ class SMFW_Import_Sanitizer {
 	 *
 	 * Each value goes through the same validator WooCommerce uses when the
 	 * method's settings form is saved, so a cost formula, a price or a select
-	 * value is checked exactly as if it had been typed in. Keys that are not a
-	 * field of this method on this site are skipped, as are values the
-	 * validator rejects. Fields the file does not set keep their defaults,
-	 * which is what WooCommerce stores for a new method too.
+	 * value is checked exactly as if it had been typed in. Costs, amounts and
+	 * cost formulas are first converted from the source's number format to
+	 * WooCommerce's plain one (SMFW_Number_Format), as WooCommerce's admin
+	 * receives them from its settings form. Keys that are not a field of this
+	 * method on this site are skipped, as are values the validator rejects.
+	 * Fields the file does not set get their defaults, which is what
+	 * WooCommerce stores for a new method too; settings the method had before
+	 * are not kept.
 	 *
-	 * @param WC_Shipping_Method $method   New method instance, not yet configured.
-	 * @param array              $settings Sanitised (and remapped) settings from the file.
-	 * @param string[]           $log      Log lines, appended by reference.
+	 * @param WC_Shipping_Method $method     Method instance: a new one, or the one being updated.
+	 * @param array              $settings   Sanitised (and remapped) settings from the file.
+	 * @param array|null         $separators The source's separators (see SMFW_Number_Format::normalize()).
+	 * @param string[]           $log        Log lines, appended by reference.
+	 * @param array              $converted  By reference: key => array( `from`, `status` ) for
+	 *                                       each value the number conversion changed.
 	 * @return array Complete settings for the instance.
 	 */
-	public static function validate_method_settings( WC_Shipping_Method $method, array $settings, array &$log = array() ) {
+	public static function validate_method_settings( WC_Shipping_Method $method, array $settings, $separators, array &$log = array(), array &$converted = array() ) {
 		$fields = $method->get_instance_form_fields();
 
-		// A new instance has no settings yet, so this loads the field defaults.
-		$method->init_instance_settings();
-		$clean = is_array( $method->instance_settings ) ? $method->instance_settings : array();
+		// What WC_Shipping_Method::init_instance_settings() stores for a method
+		// without settings: every field, with its default.
+		$clean = array_merge( array_fill_keys( array_keys( $fields ), '' ), wp_list_pluck( $fields, 'default' ) );
 
 		foreach ( $settings as $key => $value ) {
 			if ( ! isset( $fields[ $key ] ) || 'title' === $method->get_field_type( $fields[ $key ] ) ) {
@@ -178,6 +186,10 @@ class SMFW_Import_Sanitizer {
 					esc_html( $key )
 				);
 				continue;
+			}
+
+			if ( SMFW_Number_Format::is_number_setting( $key, $fields[ $key ] ) ) {
+				$value = self::normalize_number( $key, $value, $separators, $log, $converted );
 			}
 
 			try {
@@ -193,6 +205,36 @@ class SMFW_Import_Sanitizer {
 		}
 
 		return $clean;
+	}
+
+	/**
+	 * Convert one cost, amount or formula to WooCommerce's plain number format.
+	 *
+	 * @param string     $key        Settings key, for the log.
+	 * @param mixed      $value      Value from the file.
+	 * @param array|null $separators The source's separators, or null.
+	 * @param string[]   $log        Log lines, appended by reference.
+	 * @param array      $converted  Conversions, appended by reference.
+	 * @return mixed The converted value; an unreadable one unchanged.
+	 */
+	public static function normalize_number( $key, $value, $separators, array &$log, array &$converted ) {
+		$result = SMFW_Number_Format::normalize( $value, $separators );
+
+		if ( SMFW_Number_Format::UNREADABLE === $result['status'] ) {
+			$log[] = sprintf(
+				/* translators: 1: settings key, 2: value. */
+				esc_html__( '⚠ %1$s — "%2$s" is not a number in the source\'s number format; it is checked as it is', 'shipping-migrator-for-woocommerce' ),
+				esc_html( $key ),
+				esc_html( (string) $value )
+			);
+		} elseif ( SMFW_Number_Format::SAME !== $result['status'] ) {
+			$converted[ $key ] = array(
+				'from'   => $value,
+				'status' => $result['status'],
+			);
+		}
+
+		return $result['value'];
 	}
 
 	/**
@@ -241,6 +283,52 @@ class SMFW_Import_Sanitizer {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Read the source's number format from the file.
+	 *
+	 * Files from 2.1.0 on record the source's price thousand and decimal
+	 * separators. Older files do not: then null, and costs are read with the
+	 * guess SMFW_Number_Format describes.
+	 *
+	 * @param array    $data Decoded file.
+	 * @param string[] $log  Log lines, appended by reference.
+	 * @return array|null `thousand` and `decimal`, or null.
+	 */
+	private static function sanitize_number_format( array $data, array &$log ) {
+		if ( ! isset( $data['number_format'] ) ) {
+			$log[] = esc_html__( 'ℹ The file does not record the source\'s number format (it was exported before version 2.1.0). In costs, a comma followed by exactly three digits is read as a thousand separator; every value changed this way is marked in the log.', 'shipping-migrator-for-woocommerce' );
+			$log[] = '';
+			return null;
+		}
+
+		$format   = is_array( $data['number_format'] ) ? $data['number_format'] : array();
+		$thousand = html_entity_decode( self::get_string( $format, 'thousand_separator' ), ENT_QUOTES, 'UTF-8' );
+		$decimal  = html_entity_decode( self::get_string( $format, 'decimal_separator' ), ENT_QUOTES, 'UTF-8' );
+
+		if ( '' === $decimal || $thousand === $decimal || ! self::is_separator( $thousand ) || ! self::is_separator( $decimal ) ) {
+			$log[] = esc_html__( '⚠ The file\'s number format is not valid, so it is read as an older file\'s: in costs, a comma followed by exactly three digits is read as a thousand separator.', 'shipping-migrator-for-woocommerce' );
+			$log[] = '';
+			return null;
+		}
+
+		return array(
+			'thousand' => $thousand,
+			'decimal'  => $decimal,
+		);
+	}
+
+	/**
+	 * Whether a string can be a number separator: short, valid UTF-8, and no
+	 * digit, letter, operator or bracket of a cost formula.
+	 *
+	 * @param string $separator Separator; '' (no thousand separator) is allowed.
+	 * @return bool
+	 */
+	private static function is_separator( $separator ) {
+		return '' === $separator
+			|| ( strlen( $separator ) <= 8 && 1 === preg_match( '/^[^\p{L}\p{N}\[\]<>+*\/-]+$/u', $separator ) );
 	}
 
 	/**

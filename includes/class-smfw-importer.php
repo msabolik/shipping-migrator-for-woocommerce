@@ -10,16 +10,20 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Class SMFW_Importer
  *
- * The import is additive by design: it creates zones, methods and classes,
- * but never deletes anything that already exists. A migration tool that can
- * silently wipe a live store's shipping setup is a liability, so the
- * destructive half was left out deliberately.
+ * By default the import only adds: it creates zones, methods and (if asked)
+ * shipping classes, and skips a zone whose name already exists. With
+ * "Update existing zones" it also brings a zone of the same name in line with
+ * the file: its locations and order, and its methods, each updated in place,
+ * added or removed. It never deletes a zone or a shipping class.
+ *
+ * Every method setting is stored as WooCommerce's admin would store it: costs
+ * converted from the source's number format, class costs under this site's
+ * class IDs, every value through the method's own field validation.
  *
  * Every run builds a human-readable log which is handed to SMFW_Notices and
- * displayed when the request redirects back to the screen. A dry run logs
- * every class, zone, location and method a real run would create or skip,
- * without any writes. Only the per-setting lines need the new method, so
- * they appear in the real run's log.
+ * displayed when the request redirects back to the screen. A dry run writes
+ * nothing and logs everything a real run would do, down to each value it
+ * would store or change.
  */
 class SMFW_Importer {
 
@@ -32,6 +36,13 @@ class SMFW_Importer {
 	 * @var string
 	 */
 	const INDENT = '  ';
+
+	/**
+	 * What to do with a zone whose name already exists here.
+	 *
+	 * @var string[]
+	 */
+	const EXISTING_ZONE_MODES = array( 'skip', 'update', 'add' );
 
 	/**
 	 * Accumulated log lines for this run.
@@ -48,11 +59,18 @@ class SMFW_Importer {
 	private $dry_run = true;
 
 	/**
-	 * Whether zones whose name already exists should be skipped.
+	 * What to do with a zone whose name exists: skip, update or add (a copy).
+	 *
+	 * @var string
+	 */
+	private $existing_zones = 'skip';
+
+	/**
+	 * Whether shipping classes this site lacks are created.
 	 *
 	 * @var bool
 	 */
-	private $skip_existing = true;
+	private $create_classes = false;
 
 	/**
 	 * Whether general shipping options should be overwritten.
@@ -60,6 +78,20 @@ class SMFW_Importer {
 	 * @var bool
 	 */
 	private $import_general = false;
+
+	/**
+	 * The source's number separators, or null when the file does not record them.
+	 *
+	 * @var array|null
+	 */
+	private $separators = null;
+
+	/**
+	 * The shipping classes listed in the file.
+	 *
+	 * @var array[]
+	 */
+	private $source_classes = array();
 
 	/**
 	 * Map of shipping class slug to term ID on THIS site.
@@ -70,6 +102,13 @@ class SMFW_Importer {
 	 * @var array<string,int>
 	 */
 	private $class_slug_to_id = array();
+
+	/**
+	 * Slugs of the classes a dry run would create.
+	 *
+	 * @var string[]
+	 */
+	private $pending_class_slugs = array();
 
 	/**
 	 * Handle an import request.
@@ -94,9 +133,12 @@ class SMFW_Importer {
 		// Checkbox state. Unchecked boxes are absent from $_POST entirely,
 		// so presence is the test.
 		$this->dry_run        = ! empty( $_POST['smfw_dry_run'] );
-		$this->skip_existing  = ! empty( $_POST['smfw_skip_existing'] );
+		$this->create_classes = ! empty( $_POST['smfw_create_classes'] );
 		$this->import_general = ! empty( $_POST['smfw_import_general'] );
 		$this->log            = array();
+
+		$mode                 = isset( $_POST['smfw_existing_zones'] ) ? sanitize_key( wp_unslash( $_POST['smfw_existing_zones'] ) ) : '';
+		$this->existing_zones = in_array( $mode, self::EXISTING_ZONE_MODES, true ) ? $mode : 'skip';
 
 		// Only the two fields this import uses are read, each as its type.
 		$file = null;
@@ -194,6 +236,10 @@ class SMFW_Importer {
 	 * @return void
 	 */
 	private function run( array $data ) {
+		$this->separators          = $data['number_format'];
+		$this->source_classes      = $data['shipping_classes'];
+		$this->pending_class_slugs = array();
+
 		$this->import_shipping_classes( $data );
 		$this->refresh_class_slug_map();
 		$this->import_shipping_zones( $data );
@@ -211,11 +257,12 @@ class SMFW_Importer {
 	}
 
 	/**
-	 * Create any shipping classes that do not already exist here.
+	 * Create the shipping classes this site lacks, if the operator opted in.
 	 *
 	 * Matching is by slug, not name: names are human-editable and may have
 	 * been translated or retyped, whereas slugs are what the rest of the
-	 * remapping depends on.
+	 * remapping depends on. A class that is not created gets no costs: they
+	 * are skipped and logged with each method.
 	 *
 	 * @param array $data Decoded export payload.
 	 * @return void
@@ -233,8 +280,19 @@ class SMFW_Importer {
 
 			if ( $existing ) {
 				$this->log[] = sprintf(
+					/* translators: 1: class name, 2: class slug, 3: term ID. */
+					esc_html__( '⏭ Class "%1$s" already exists (slug: %2$s, ID %3$d) — skipped.', 'shipping-migrator-for-woocommerce' ),
+					esc_html( $class['name'] ),
+					esc_html( $class['slug'] ),
+					(int) $existing->term_id
+				);
+				continue;
+			}
+
+			if ( ! $this->create_classes ) {
+				$this->log[] = sprintf(
 					/* translators: 1: class name, 2: class slug. */
-					esc_html__( '⏭ Class "%1$s" already exists (slug: %2$s) — skipped.', 'shipping-migrator-for-woocommerce' ),
+					esc_html__( '⚠ Class "%1$s" (slug: %2$s) does not exist on this site and "Create missing shipping classes" is not checked: not created, and its costs are skipped.', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $class['name'] ),
 					esc_html( $class['slug'] )
 				);
@@ -242,6 +300,8 @@ class SMFW_Importer {
 			}
 
 			if ( $this->dry_run ) {
+				$this->pending_class_slugs[] = $class['slug'];
+
 				$this->log[] = sprintf(
 					/* translators: 1: class name, 2: class slug. */
 					esc_html__( '🔍 Would create class "%1$s" (slug: %2$s)', 'shipping-migrator-for-woocommerce' ),
@@ -269,10 +329,11 @@ class SMFW_Importer {
 				);
 			} else {
 				$this->log[] = sprintf(
-					/* translators: 1: class name, 2: class slug. */
-					esc_html__( '✅ Created class "%1$s" (slug: %2$s)', 'shipping-migrator-for-woocommerce' ),
+					/* translators: 1: class name, 2: class slug, 3: term ID. */
+					esc_html__( '✅ Created class "%1$s" (slug: %2$s, ID %3$d)', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $class['name'] ),
-					esc_html( $class['slug'] )
+					esc_html( $class['slug'] ),
+					(int) $result['term_id']
 				);
 			}
 		}
@@ -305,12 +366,12 @@ class SMFW_Importer {
 		}
 
 		foreach ( $terms as $term ) {
-			$this->class_slug_to_id[ $term->slug ] = $term->term_id;
+			$this->class_slug_to_id[ $term->slug ] = (int) $term->term_id;
 		}
 	}
 
 	/**
-	 * Create zones and attach their methods.
+	 * Create, skip or update each zone, with its methods.
 	 *
 	 * @param array $data Decoded export payload.
 	 * @return void
@@ -325,104 +386,173 @@ class SMFW_Importer {
 		}
 
 		foreach ( $data['shipping_zones'] as $zone_data ) {
-			$is_zone_zero = $zone_data['is_zone_zero'];
-			$methods      = $zone_data['methods'];
-
-			if ( $is_zone_zero ) {
+			if ( $zone_data['is_zone_zero'] ) {
 				// Zone 0 cannot be created or duplicated — it is always there.
 				// Only its methods are importable.
-				$zone = new WC_Shipping_Zone( 0 );
-
 				$this->log[] = sprintf(
 					/* translators: %s: zone name. */
 					esc_html__( 'ℹ Zone 0 ("%s") — default zone, importing methods only.', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $zone_data['name'] )
 				);
-			} else {
-				if ( $this->skip_existing ) {
-					$existing_zone = $this->find_zone_by_name( $zone_data['name'] );
 
-					if ( $existing_zone ) {
-						$this->log[] = sprintf(
-							/* translators: 1: zone name, 2: zone ID. */
-							esc_html__( '⏭ Zone "%1$s" already exists (ID %2$d) — skipped.', 'shipping-migrator-for-woocommerce' ),
-							esc_html( $zone_data['name'] ),
-							(int) $existing_zone->get_id()
-						);
-						continue;
-					}
+				if ( 'update' === $this->existing_zones ) {
+					$this->update_zone_methods( new WC_Shipping_Zone( 0 ), $zone_data['methods'] );
+				} else {
+					$this->import_zone_methods( new WC_Shipping_Zone( 0 ), $zone_data['methods'], true );
 				}
-
-				$locations = $this->filter_locations( $zone_data['name'], $zone_data['locations'] );
-
-				if ( $this->dry_run ) {
-					$this->log[] = sprintf(
-						/* translators: 1: zone name, 2: location count, 3: method count. */
-						esc_html__( '🔍 Would create zone "%1$s" with %2$d location(s), %3$d method(s)', 'shipping-migrator-for-woocommerce' ),
-						esc_html( $zone_data['name'] ),
-						count( $locations ),
-						count( $methods )
-					);
-					continue;
-				}
-
-				$zone = new WC_Shipping_Zone();
-				$zone->set_zone_name( $zone_data['name'] );
-				$zone->set_zone_order( $zone_data['order'] );
-
-				// First save assigns the zone an ID, which add_location() needs.
-				$zone->save();
-
-				if ( ! empty( $locations ) ) {
-					// The zone is new, so this clears nothing — but it guards
-					// against a partially built zone if save() is ever retried.
-					$zone->clear_locations();
-
-					foreach ( $locations as $location ) {
-						$zone->add_location( $location['code'], $location['type'] );
-					}
-
-					$zone->save();
-				}
-
-				$this->log[] = sprintf(
-					/* translators: 1: zone name, 2: zone ID, 3: location count. */
-					esc_html__( '✅ Created zone "%1$s" (ID %2$d) with %3$d location(s)', 'shipping-migrator-for-woocommerce' ),
-					esc_html( $zone_data['name'] ),
-					(int) $zone->get_id(),
-					count( $locations )
-				);
+				continue;
 			}
 
-			$this->import_zone_methods( $zone, $methods, $data, $is_zone_zero );
+			$existing_zone = 'add' === $this->existing_zones ? null : $this->find_zone_by_name( $zone_data['name'] );
+
+			if ( $existing_zone && 'update' === $this->existing_zones ) {
+				$this->update_zone( $existing_zone, $zone_data );
+				continue;
+			}
+
+			if ( $existing_zone ) {
+				$this->log[] = sprintf(
+					/* translators: 1: zone name, 2: zone ID. */
+					esc_html__( '⏭ Zone "%1$s" already exists (ID %2$d) — skipped.', 'shipping-migrator-for-woocommerce' ),
+					esc_html( $zone_data['name'] ),
+					(int) $existing_zone->get_id()
+				);
+				continue;
+			}
+
+			$this->create_zone( $zone_data );
 		}
 	}
 
 	/**
-	 * Attach the exported methods to a zone and write their settings.
+	 * Create a zone with its locations and methods.
 	 *
-	 * @param WC_Shipping_Zone $zone             Target zone.
-	 * @param array            $methods          Exported method definitions.
-	 * @param array            $data             Full payload, needed for the class list.
-	 * @param bool             $guard_duplicates Skip methods whose type is already
-	 *                                           present in the zone. Used for zone 0.
+	 * @param array $zone_data Sanitised zone from the file.
 	 * @return void
 	 */
-	private function import_zone_methods( WC_Shipping_Zone $zone, array $methods, array $data, $guard_duplicates = false ) {
-		if ( empty( $methods ) ) {
+	private function create_zone( array $zone_data ) {
+		$locations = $this->filter_locations( $zone_data['name'], $zone_data['locations'] );
+
+		if ( $this->dry_run ) {
+			$this->log[] = sprintf(
+				/* translators: 1: zone name, 2: location count, 3: method count. */
+				esc_html__( '🔍 Would create zone "%1$s" with %2$d location(s), %3$d method(s)', 'shipping-migrator-for-woocommerce' ),
+				esc_html( $zone_data['name'] ),
+				count( $locations ),
+				count( $zone_data['methods'] )
+			);
+
+			$this->import_zone_methods( null, $zone_data['methods'] );
 			return;
 		}
 
+		$zone = new WC_Shipping_Zone();
+		$zone->set_zone_name( $zone_data['name'] );
+		$zone->set_zone_order( $zone_data['order'] );
+		$zone->set_locations( $locations );
+		$zone->save();
+
+		$this->log[] = sprintf(
+			/* translators: 1: zone name, 2: zone ID, 3: location count. */
+			esc_html__( '✅ Created zone "%1$s" (ID %2$d) with %3$d location(s)', 'shipping-migrator-for-woocommerce' ),
+			esc_html( $zone_data['name'] ),
+			(int) $zone->get_id(),
+			count( $locations )
+		);
+
+		$this->import_zone_methods( $zone, $zone_data['methods'] );
+	}
+
+	/**
+	 * Bring an existing zone in line with the file: order, locations, methods.
+	 *
+	 * @param WC_Shipping_Zone $zone      The zone on this site with the file zone's name.
+	 * @param array            $zone_data Sanitised zone from the file.
+	 * @return void
+	 */
+	private function update_zone( WC_Shipping_Zone $zone, array $zone_data ) {
+		$locations = $this->filter_locations( $zone_data['name'], $zone_data['locations'] );
+		$current   = array();
+		$wanted    = array();
+
+		foreach ( $zone->get_zone_locations( 'edit' ) as $location ) {
+			$current[] = $location->type . ':' . $location->code;
+		}
+
+		foreach ( $locations as $location ) {
+			$wanted[] = $location['type'] . ':' . $location['code'];
+		}
+
+		$added   = array_diff( $wanted, $current );
+		$removed = array_diff( $current, $wanted );
+		$changes = array();
+
+		if ( (int) $zone->get_zone_order( 'edit' ) !== (int) $zone_data['order'] ) {
+			$changes[] = sprintf(
+				/* translators: 1: current order, 2: new order. */
+				esc_html__( 'Order: %1$d → %2$d', 'shipping-migrator-for-woocommerce' ),
+				(int) $zone->get_zone_order( 'edit' ),
+				(int) $zone_data['order']
+			);
+		}
+
+		if ( $added ) {
+			$changes[] = sprintf(
+				/* translators: %s: list of locations, such as "country:DE, state:US:CA". */
+				esc_html__( 'Locations added: %s', 'shipping-migrator-for-woocommerce' ),
+				esc_html( implode( ', ', $added ) )
+			);
+		}
+
+		if ( $removed ) {
+			$changes[] = sprintf(
+				/* translators: %s: list of locations, such as "country:DE, state:US:CA". */
+				esc_html__( 'Locations removed: %s', 'shipping-migrator-for-woocommerce' ),
+				esc_html( implode( ', ', $removed ) )
+			);
+		}
+
+		if ( ! $changes ) {
+			/* translators: 1: zone name, 2: zone ID. */
+			$message = esc_html__( '✔ Zone "%1$s" (ID %2$d) — locations and order unchanged', 'shipping-migrator-for-woocommerce' );
+		} elseif ( $this->dry_run ) {
+			/* translators: 1: zone name, 2: zone ID. */
+			$message = esc_html__( '🔍 Would update zone "%1$s" (ID %2$d)', 'shipping-migrator-for-woocommerce' );
+		} else {
+			/* translators: 1: zone name, 2: zone ID. */
+			$message = esc_html__( '✏ Updated zone "%1$s" (ID %2$d)', 'shipping-migrator-for-woocommerce' );
+
+			$zone->set_zone_order( $zone_data['order'] );
+			$zone->set_locations( $locations );
+			$zone->save();
+		}
+
+		$this->log[] = sprintf( $message, esc_html( $zone_data['name'] ), (int) $zone->get_id() );
+
+		foreach ( $changes as $change ) {
+			$this->log[] = self::INDENT . $change;
+		}
+
+		$this->update_zone_methods( $zone, $zone_data['methods'] );
+	}
+
+	/**
+	 * Add the file's methods to a zone.
+	 *
+	 * @param WC_Shipping_Zone|null $zone             Target zone; null in a dry run for a zone not yet created.
+	 * @param array                 $methods          Sanitised methods from the file.
+	 * @param bool                  $guard_duplicates Skip methods whose type is already
+	 *                                                present in the zone. Used for zone 0.
+	 * @return void
+	 */
+	private function import_zone_methods( $zone, array $methods, $guard_duplicates = false ) {
 		/*
 		 * Zone 0 needs a duplicate guard that the other zones do not.
 		 *
-		 * Named zones are protected by the "Skip existing zones" option: if the
-		 * zone already exists, the whole iteration is skipped before we get
-		 * here. Zone 0 cannot work that way — it always exists, so it is never
-		 * "already there" in a way the option can detect, and without a guard
-		 * every re-import would append another copy of its methods. Since zone
-		 * 0 usually holds the store's fallback rates, that accumulation is both
-		 * easy to trigger and hard to notice.
+		 * Named zones are protected by the "Skip" choice for existing zones: if
+		 * the zone already exists, the whole iteration is skipped before we get
+		 * here. Zone 0 cannot work that way — it always exists, so without a
+		 * guard every re-import would append another copy of its methods.
 		 *
 		 * The snapshot is taken once, BEFORE the loop, so that methods added
 		 * during this run do not cause later methods from the same file to be
@@ -431,13 +561,11 @@ class SMFW_Importer {
 		 *
 		 * Known trade-off: matching is by method type, not by instance. If the
 		 * zone already has a flat rate and the file brings two, neither is
-		 * added. Skipping is the safe direction to fail — a missing method is
-		 * visible in the shipping settings, whereas a silently duplicated rate
-		 * is not.
+		 * added. "Update existing zones" pairs them up instead.
 		 */
 		$existing_method_ids = array();
 
-		if ( $guard_duplicates ) {
+		if ( $guard_duplicates && $zone ) {
 			// No arguments: returns disabled methods too, so a disabled
 			// instance still counts as present and is not duplicated.
 			foreach ( $zone->get_shipping_methods() as $existing_method ) {
@@ -446,19 +574,11 @@ class SMFW_Importer {
 		}
 
 		foreach ( $methods as $method_data ) {
-			// These checks come before the dry-run branch so the preview
-			// reports exactly what a real run would do.
-			if ( ! SMFW_Import_Sanitizer::is_known_method( $method_data['method_id'] ) ) {
-				$this->log[] = self::INDENT . sprintf(
-					/* translators: 1: method title, 2: method ID. */
-					esc_html__( '⏭ Method "%1$s" (%2$s) is not available on this site — skipped.', 'shipping-migrator-for-woocommerce' ),
-					esc_html( $method_data['title'] ),
-					esc_html( $method_data['method_id'] )
-				);
+			if ( ! $this->check_method_type( $method_data ) ) {
 				continue;
 			}
 
-			if ( $guard_duplicates && in_array( $method_data['method_id'], $existing_method_ids, true ) ) {
+			if ( in_array( $method_data['method_id'], $existing_method_ids, true ) ) {
 				$this->log[] = self::INDENT . sprintf(
 					/* translators: 1: method title, 2: method ID. */
 					esc_html__( '⏭ Method "%1$s" (%2$s) already present in this zone — skipped to avoid a duplicate.', 'shipping-migrator-for-woocommerce' ),
@@ -468,65 +588,435 @@ class SMFW_Importer {
 				continue;
 			}
 
-			if ( $this->dry_run ) {
-				$this->log[] = self::INDENT . sprintf(
-					/* translators: 1: method ID, 2: method title. */
-					esc_html__( '🔍 Would add method "%1$s" — %2$s', 'shipping-migrator-for-woocommerce' ),
-					esc_html( $method_data['method_id'] ),
-					esc_html( $method_data['title'] )
-				);
-				continue;
-			}
-
-			// Creates the row and returns the new instance ID, which is what
-			// every subsequent write is keyed on.
-			$instance_id = $zone->add_shipping_method( $method_data['method_id'] );
-
-			if ( ! $instance_id ) {
-				$this->log[] = self::INDENT . sprintf(
-					/* translators: %s: method ID. */
-					esc_html__( '❌ Failed to add method "%s"', 'shipping-migrator-for-woocommerce' ),
-					esc_html( $method_data['method_id'] )
-				);
-				continue;
-			}
-
-			$method = WC_Shipping_Zones::get_shipping_method( $instance_id );
-
-			if ( ! empty( $method_data['settings'] ) && $method instanceof WC_Shipping_Method ) {
-				$remap_log = array();
-
-				// The heart of the plugin: rewrite class_cost_XX keys so they
-				// reference this site's term IDs rather than the source site's.
-				$settings = $this->remap_class_costs(
-					$method_data['settings'],
-					$data['shipping_classes'],
-					$remap_log
-				);
-
-				// Then check every value with the method's own field validators.
-				$settings = SMFW_Import_Sanitizer::validate_method_settings( $method, $settings, $remap_log );
-
-				foreach ( $remap_log as $entry ) {
-					$this->log[] = self::INDENT . self::INDENT . '↔ ' . $entry;
-				}
-
-				update_option( $method->get_instance_option_key(), $settings, 'yes' );
-			}
-
-			$this->set_method_state( $instance_id, $method_data );
-
-			$this->log[] = self::INDENT . sprintf(
-				/* translators: 1: method title, 2: method ID, 3: enabled or disabled. */
-				esc_html__( '✅ Added method "%1$s" (%2$s) — %3$s', 'shipping-migrator-for-woocommerce' ),
-				esc_html( $method_data['title'] ),
-				esc_html( $method_data['method_id'] ),
-				$this->is_method_enabled( $method_data )
-					? esc_html__( 'enabled', 'shipping-migrator-for-woocommerce' )
-					: esc_html__( 'disabled', 'shipping-migrator-for-woocommerce' )
-			);
+			$this->add_method( $zone, $method_data );
 		}
 	}
+
+	/**
+	 * Make a zone's methods those of the file.
+	 *
+	 * The file's methods (in the source's order, as exported) and the zone's
+	 * are paired by type, in their order: the
+	 * first flat rate in the file updates the zone's first flat rate, and so
+	 * on. A file method without a partner is added; a zone method without one
+	 * is removed. Instance IDs of updated methods stay the same.
+	 *
+	 * @param WC_Shipping_Zone $zone    Existing zone (zone 0 included).
+	 * @param array            $methods Sanitised methods from the file.
+	 * @return void
+	 */
+	private function update_zone_methods( WC_Shipping_Zone $zone, array $methods ) {
+		$current = array();
+
+		foreach ( $zone->get_shipping_methods() as $instance ) {
+			$current[ $instance->id ][] = $instance;
+		}
+
+		foreach ( $methods as $method_data ) {
+			if ( ! $this->check_method_type( $method_data ) ) {
+				continue;
+			}
+
+			if ( ! empty( $current[ $method_data['method_id'] ] ) ) {
+				$this->update_method( array_shift( $current[ $method_data['method_id'] ] ), $method_data );
+			} else {
+				$this->add_method( $zone, $method_data );
+			}
+		}
+
+		foreach ( $current as $instances ) {
+			foreach ( $instances as $instance ) {
+				$this->remove_method( $zone, $instance );
+			}
+		}
+	}
+
+	/**
+	 * Whether a method type from the file is registered on this site; logs it if not.
+	 *
+	 * @param array $method_data Sanitised method from the file.
+	 * @return bool
+	 */
+	private function check_method_type( array $method_data ) {
+		if ( SMFW_Import_Sanitizer::is_known_method( $method_data['method_id'] ) ) {
+			return true;
+		}
+
+		$this->log[] = self::INDENT . sprintf(
+			/* translators: 1: method title, 2: method ID. */
+			esc_html__( '⏭ Method "%1$s" (%2$s) is not available on this site — skipped.', 'shipping-migrator-for-woocommerce' ),
+			esc_html( $method_data['title'] ),
+			esc_html( $method_data['method_id'] )
+		);
+
+		return false;
+	}
+
+	/**
+	 * Add one method to a zone, with its settings, state and order.
+	 *
+	 * @param WC_Shipping_Zone|null $zone        Target zone; null in a dry run for a zone not yet created.
+	 * @param array                 $method_data Sanitised method from the file.
+	 * @return void
+	 */
+	private function add_method( $zone, array $method_data ) {
+		if ( $this->dry_run ) {
+			$this->log[] = self::INDENT . sprintf(
+				/* translators: 1: method ID, 2: method title. */
+				esc_html__( '🔍 Would add method "%1$s" — %2$s', 'shipping-migrator-for-woocommerce' ),
+				esc_html( $method_data['method_id'] ),
+				esc_html( $method_data['title'] )
+			);
+
+			$method = $this->make_method( $method_data['method_id'] );
+
+			if ( $method ) {
+				$prepared = $this->prepare_settings( $method, $method_data );
+				$this->log_details( $prepared['lines'] );
+				$this->log_details( $this->describe_values( $prepared, array() ) );
+			}
+			return;
+		}
+
+		// Creates the row and returns the new instance ID, which is what
+		// every subsequent write is keyed on.
+		$instance_id = $zone->add_shipping_method( $method_data['method_id'] );
+		$method      = $instance_id ? WC_Shipping_Zones::get_shipping_method( $instance_id ) : false;
+
+		if ( ! $method instanceof WC_Shipping_Method ) {
+			$this->log[] = self::INDENT . sprintf(
+				/* translators: %s: method ID. */
+				esc_html__( '❌ Failed to add method "%s"', 'shipping-migrator-for-woocommerce' ),
+				esc_html( $method_data['method_id'] )
+			);
+			return;
+		}
+
+		$prepared = $this->prepare_settings( $method, $method_data );
+
+		update_option( $method->get_instance_option_key(), $prepared['settings'], 'yes' );
+		$this->set_method_state( $instance_id, $method_data );
+
+		$this->log[] = self::INDENT . sprintf(
+			/* translators: 1: method title, 2: method ID, 3: enabled or disabled, 4: instance ID. */
+			esc_html__( '✅ Added method "%1$s" (%2$s, instance %4$d) — %3$s', 'shipping-migrator-for-woocommerce' ),
+			esc_html( $method_data['title'] ),
+			esc_html( $method_data['method_id'] ),
+			$this->is_method_enabled( $method_data )
+				? esc_html__( 'enabled', 'shipping-migrator-for-woocommerce' )
+				: esc_html__( 'disabled', 'shipping-migrator-for-woocommerce' ),
+			(int) $instance_id
+		);
+		$this->log_details( $prepared['lines'] );
+		$this->log_details( $this->describe_values( $prepared, array() ) );
+	}
+
+	/**
+	 * Replace an existing method's settings, state and order with the file's.
+	 *
+	 * @param WC_Shipping_Method $method      The method on this site.
+	 * @param array              $method_data Its partner in the file.
+	 * @return void
+	 */
+	private function update_method( WC_Shipping_Method $method, array $method_data ) {
+		$prepared = $this->prepare_settings( $method, $method_data );
+		$stored   = get_option( $method->get_instance_option_key(), array() );
+		$changes  = $this->describe_values( $prepared, is_array( $stored ) ? $stored : array() );
+
+		$enabled = $this->is_method_enabled( $method_data );
+
+		if ( ( 'yes' === $method->enabled ) !== $enabled ) {
+			$changes[] = $enabled
+				? esc_html__( 'Enabled: no → yes', 'shipping-migrator-for-woocommerce' )
+				: esc_html__( 'Enabled: yes → no', 'shipping-migrator-for-woocommerce' );
+		}
+
+		if ( (int) $method->method_order !== (int) $method_data['order'] ) {
+			$changes[] = sprintf(
+				/* translators: 1: current order, 2: new order. */
+				esc_html__( 'Order: %1$d → %2$d', 'shipping-migrator-for-woocommerce' ),
+				(int) $method->method_order,
+				(int) $method_data['order']
+			);
+		}
+
+		if ( ! $changes ) {
+			/* translators: 1: method title, 2: method ID, 3: instance ID. */
+			$message = esc_html__( '✔ Method "%1$s" (%2$s, instance %3$d) — unchanged', 'shipping-migrator-for-woocommerce' );
+		} elseif ( $this->dry_run ) {
+			/* translators: 1: method title, 2: method ID, 3: instance ID. */
+			$message = esc_html__( '🔍 Would update method "%1$s" (%2$s, instance %3$d)', 'shipping-migrator-for-woocommerce' );
+		} else {
+			/* translators: 1: method title, 2: method ID, 3: instance ID. */
+			$message = esc_html__( '✏ Updated method "%1$s" (%2$s, instance %3$d)', 'shipping-migrator-for-woocommerce' );
+
+			update_option( $method->get_instance_option_key(), $prepared['settings'], 'yes' );
+			$this->set_method_state( $method->get_instance_id(), $method_data );
+		}
+
+		$this->log[] = self::INDENT . sprintf(
+			$message,
+			esc_html( $method_data['title'] ),
+			esc_html( $method_data['method_id'] ),
+			(int) $method->get_instance_id()
+		);
+		$this->log_details( $prepared['lines'] );
+		$this->log_details( $changes );
+	}
+
+	/**
+	 * Remove a method that the zone has and the file does not.
+	 *
+	 * WC_Shipping_Zone::delete_shipping_method() removes the method's row;
+	 * its settings option is removed here, as WooCommerce's admin does when a
+	 * method is deleted.
+	 *
+	 * @param WC_Shipping_Zone   $zone   The zone.
+	 * @param WC_Shipping_Method $method The method to remove.
+	 * @return void
+	 */
+	private function remove_method( WC_Shipping_Zone $zone, WC_Shipping_Method $method ) {
+		if ( $this->dry_run ) {
+			/* translators: 1: method title, 2: method ID, 3: instance ID. */
+			$message = esc_html__( '🔍 Would remove method "%1$s" (%2$s, instance %3$d) — not in the file', 'shipping-migrator-for-woocommerce' );
+		} else {
+			/* translators: 1: method title, 2: method ID, 3: instance ID. */
+			$message    = esc_html__( '🗑 Removed method "%1$s" (%2$s, instance %3$d) — not in the file', 'shipping-migrator-for-woocommerce' );
+			$option_key = $method->get_instance_option_key();
+
+			if ( $zone->delete_shipping_method( $method->get_instance_id() ) && '' !== $option_key ) {
+				delete_option( $option_key );
+			}
+		}
+
+		$this->log[] = self::INDENT . sprintf(
+			$message,
+			esc_html( $method->get_title() ),
+			esc_html( $method->id ),
+			(int) $method->get_instance_id()
+		);
+	}
+
+	/**
+	 * A method object without an instance, to check settings in a dry run.
+	 *
+	 * WooCommerce builds the same kind of object itself when it loads its
+	 * shipping methods: instance 0 reads no instance settings and writes none.
+	 *
+	 * @param string $method_id Registered method type.
+	 * @return WC_Shipping_Method|null
+	 */
+	private function make_method( $method_id ) {
+		$class_names = WC()->shipping()->get_shipping_method_class_names();
+		$class_name  = isset( $class_names[ $method_id ] ) ? $class_names[ $method_id ] : '';
+
+		if ( is_object( $class_name ) ) {
+			$class_name = get_class( $class_name );
+		}
+
+		if ( ! is_string( $class_name ) || ! class_exists( $class_name ) ) {
+			return null;
+		}
+
+		$method = new $class_name( 0 );
+
+		return $method instanceof WC_Shipping_Method ? $method : null;
+	}
+
+	/**
+	 * Work out the settings to store for a method, as its admin would store them.
+	 *
+	 * Class costs are moved to this site's class IDs, then every value goes
+	 * through SMFW_Import_Sanitizer::validate_method_settings(): costs are
+	 * converted from the source's number format and checked by the method's
+	 * own field validation.
+	 *
+	 * @param WC_Shipping_Method $method      The method to check against.
+	 * @param array              $method_data Sanitised method from the file.
+	 * @return array {
+	 *     @type array    $settings  Complete settings to store.
+	 *     @type string[] $file_keys The keys the file sets, as stored here.
+	 *     @type array    $converted Values the number conversion changed: key => `from`, `status`.
+	 *     @type string[] $lines     Log lines: class cost mapping and warnings.
+	 * }
+	 */
+	private function prepare_settings( WC_Shipping_Method $method, array $method_data ) {
+		$mapped    = SMFW_Class_Cost_Mapper::map( $method_data['settings'], $this->source_classes, $this->class_slug_to_id, $this->pending_class_slugs );
+		$lines     = array();
+		$converted = array();
+
+		foreach ( $mapped['events'] as $event ) {
+			$lines[] = $this->describe_class_cost( $event );
+		}
+
+		$settings = SMFW_Import_Sanitizer::validate_method_settings( $method, $mapped['settings'], $this->separators, $lines, $converted );
+
+		// Costs of classes that a dry run does not create: converted for the preview.
+		foreach ( $mapped['pending'] as $slug => $value ) {
+			$pending = array();
+			$value   = SMFW_Import_Sanitizer::normalize_number( $slug, $value, $this->separators, $lines, $pending );
+			$lines[] = sprintf(
+				/* translators: 1: class slug, 2: cost. */
+				esc_html__( '🔍 Cost of the new class "%1$s": %2$s', 'shipping-migrator-for-woocommerce' ),
+				esc_html( $slug ),
+				esc_html( $this->format_value( $value ) )
+			) . $this->describe_conversion( $pending, $slug );
+		}
+
+		return array(
+			'settings'  => $settings,
+			'file_keys' => array_keys( array_intersect_key( $settings, $mapped['settings'] ) ),
+			'converted' => $converted,
+			'lines'     => $lines,
+		);
+	}
+
+	/**
+	 * One log line for a class cost's mapping.
+	 *
+	 * @param array $event An event from SMFW_Class_Cost_Mapper::map().
+	 * @return string
+	 */
+	private function describe_class_cost( array $event ) {
+		switch ( $event['status'] ) {
+			case SMFW_Class_Cost_Mapper::MAPPED:
+				return sprintf(
+					/* translators: 1: original key, 2: new key, 3: class slug. */
+					esc_html__( '↔ %1$s → %2$s (class "%3$s")', 'shipping-migrator-for-woocommerce' ),
+					esc_html( $event['key'] ),
+					esc_html( $event['new_key'] ),
+					esc_html( $event['slug'] )
+				);
+
+			case SMFW_Class_Cost_Mapper::PENDING:
+				return sprintf(
+					/* translators: 1: original key, 2: class slug. */
+					esc_html__( '↔ %1$s → the class "%2$s" this import creates', 'shipping-migrator-for-woocommerce' ),
+					esc_html( $event['key'] ),
+					esc_html( $event['slug'] )
+				);
+
+			case SMFW_Class_Cost_Mapper::MISSING:
+				return sprintf(
+					/* translators: 1: settings key, 2: class slug. */
+					esc_html__( '⚠ %1$s (class "%2$s") — no matching class on this site, skipped', 'shipping-migrator-for-woocommerce' ),
+					esc_html( $event['key'] ),
+					esc_html( $event['slug'] )
+				);
+		}
+
+		return sprintf(
+			/* translators: %s: settings key. */
+			esc_html__( '⚠ %s — its class no longer exists on the source site, skipped', 'shipping-migrator-for-woocommerce' ),
+			esc_html( $event['key'] )
+		);
+	}
+
+	/**
+	 * Log lines for a method's values.
+	 *
+	 * Without stored settings (a new method), one line per value the file
+	 * sets. With them (an updated method), one line per value that changes,
+	 * including the ones that are removed.
+	 *
+	 * @param array $prepared From prepare_settings().
+	 * @param array $stored   The method's current settings, or none.
+	 * @return string[]
+	 */
+	private function describe_values( array $prepared, array $stored ) {
+		$lines    = array();
+		$settings = $prepared['settings'];
+
+		if ( ! $stored ) {
+			foreach ( $prepared['file_keys'] as $key ) {
+				$lines[] = sprintf(
+					/* translators: 1: settings key, 2: value. */
+					esc_html__( '%1$s: %2$s', 'shipping-migrator-for-woocommerce' ),
+					esc_html( $key ),
+					esc_html( $this->format_value( $settings[ $key ] ) )
+				) . $this->describe_conversion( $prepared['converted'], $key );
+			}
+
+			return $lines;
+		}
+
+		foreach ( $settings as $key => $value ) {
+			if ( array_key_exists( $key, $stored ) && $this->format_value( $stored[ $key ] ) === $this->format_value( $value ) ) {
+				continue;
+			}
+
+			$lines[] = sprintf(
+				/* translators: 1: settings key, 2: current value, 3: new value. */
+				esc_html__( '%1$s: %2$s → %3$s', 'shipping-migrator-for-woocommerce' ),
+				esc_html( $key ),
+				array_key_exists( $key, $stored ) ? esc_html( $this->format_value( $stored[ $key ] ) ) : esc_html__( '(not set)', 'shipping-migrator-for-woocommerce' ),
+				esc_html( $this->format_value( $value ) )
+			) . $this->describe_conversion( $prepared['converted'], $key );
+		}
+
+		foreach ( array_diff_key( $stored, $settings ) as $key => $value ) {
+			$lines[] = sprintf(
+				/* translators: 1: settings key, 2: current value. */
+				esc_html__( '%1$s: %2$s → removed', 'shipping-migrator-for-woocommerce' ),
+				esc_html( $key ),
+				esc_html( $this->format_value( $value ) )
+			);
+		}
+
+		return $lines;
+	}
+
+	/**
+	 * A note on how the number conversion changed a value, or ''.
+	 *
+	 * @param array  $converted Conversions: key => `from`, `status`.
+	 * @param string $key       Settings key.
+	 * @return string
+	 */
+	private function describe_conversion( array $converted, $key ) {
+		if ( ! isset( $converted[ $key ] ) ) {
+			return '';
+		}
+
+		$from = esc_html( $this->format_value( $converted[ $key ]['from'] ) );
+
+		if ( SMFW_Number_Format::GUESSED === $converted[ $key ]['status'] ) {
+			/* translators: %s: value in the file. */
+			return ' ' . sprintf( esc_html__( '(file: %s; the comma was read as a thousand separator)', 'shipping-migrator-for-woocommerce' ), $from );
+		}
+
+		/* translators: %s: value in the file. */
+		return ' ' . sprintf( esc_html__( '(file: %s, in the source\'s number format)', 'shipping-migrator-for-woocommerce' ), $from );
+	}
+
+	/**
+	 * A settings value as text for the log, quoted so that "" and " " show.
+	 *
+	 * @param mixed $value Value.
+	 * @return string
+	 */
+	private function format_value( $value ) {
+		if ( is_array( $value ) ) {
+			$value = implode( ', ', array_map( 'strval', $value ) );
+		} elseif ( is_bool( $value ) ) {
+			$value = $value ? 'yes' : 'no';
+		}
+
+		return '"' . (string) $value . '"';
+	}
+
+	/**
+	 * Add detail lines under a method in the log.
+	 *
+	 * @param string[] $lines Escaped lines.
+	 * @return void
+	 */
+	private function log_details( array $lines ) {
+		foreach ( $lines as $line ) {
+			$this->log[] = self::INDENT . self::INDENT . $line;
+		}
+	}
+
 
 	/**
 	 * Write a method instance's enabled flag and sort order.
@@ -568,95 +1058,6 @@ class SMFW_Importer {
 	 */
 	private function is_method_enabled( array $method_data ) {
 		return true === $method_data['enabled'];
-	}
-
-	/**
-	 * Rewrite per-shipping-class cost keys to this site's term IDs.
-	 *
-	 * This is the reason the plugin exists. A flat rate method stores its
-	 * per-class costs as settings keys shaped like:
-	 *
-	 *     class_cost_42 => "5.00"
-	 *
-	 * where 42 is the term ID of a shipping class ON THE SOURCE SITE. Term IDs
-	 * come from an auto-increment column, so on the target site 42 might be a
-	 * different class, or no class at all. Copying the settings verbatim gives
-	 * you a method that charges the wrong rates, silently.
-	 *
-	 * Slugs, unlike IDs, are stable. So the fix is a two-hop lookup:
-	 *
-	 *     old term ID → slug        (from the exported classes array)
-	 *     slug        → new term ID (from this site's classes)
-	 *
-	 * Keys that cannot be resolved are left out and flagged in the log. Kept
-	 * as they are, they would point at whatever class has that term ID on
-	 * this site, if any, and charge its products the wrong cost.
-	 *
-	 * @param array $settings         Sanitised method settings from the file.
-	 * @param array $exported_classes The `shipping_classes` array from the file.
-	 * @param array $remap_log        Log lines, appended by reference.
-	 * @return array Settings with remapped keys.
-	 */
-	private function remap_class_costs( array $settings, array $exported_classes, array &$remap_log = array() ) {
-		// Hop one: build old term ID → slug from the export file.
-		$old_id_to_slug = array();
-
-		foreach ( $exported_classes as $class ) {
-			if ( ! empty( $class['term_id'] ) && ! empty( $class['slug'] ) ) {
-				$old_id_to_slug[ (int) $class['term_id'] ] = $class['slug'];
-			}
-		}
-
-		$remapped = array();
-
-		foreach ( $settings as $key => $value ) {
-			// Only keys of the exact form class_cost_<digits> are candidates.
-			if ( preg_match( '/^class_cost_(\d+)$/', $key, $matches ) ) {
-				$old_id = (int) $matches[1];
-
-				if ( isset( $old_id_to_slug[ $old_id ] ) ) {
-					$slug = $old_id_to_slug[ $old_id ];
-
-					// Hop two: slug → this site's term ID.
-					if ( isset( $this->class_slug_to_id[ $slug ] ) ) {
-						$new_key              = 'class_cost_' . $this->class_slug_to_id[ $slug ];
-						$remapped[ $new_key ] = $value;
-
-						$remap_log[] = sprintf(
-							/* translators: 1: original key, 2: new key, 3: class slug, 4: cost value. */
-							esc_html__( '%1$s → %2$s (class "%3$s", cost: %4$s)', 'shipping-migrator-for-woocommerce' ),
-							esc_html( $key ),
-							esc_html( $new_key ),
-							esc_html( $slug ),
-							esc_html( (string) $value )
-						);
-
-						// Key rewritten; do not also copy the original.
-						continue;
-					}
-
-					$remap_log[] = sprintf(
-						/* translators: 1: settings key, 2: class slug. */
-						esc_html__( '⚠ %1$s (class "%2$s") — no matching class on target site, skipped', 'shipping-migrator-for-woocommerce' ),
-						esc_html( $key ),
-						esc_html( $slug )
-					);
-				} else {
-					$remap_log[] = sprintf(
-						/* translators: %s: settings key. */
-						esc_html__( '⚠ %s — unknown source class ID, skipped', 'shipping-migrator-for-woocommerce' ),
-						esc_html( $key )
-					);
-				}
-
-				continue;
-			}
-
-			// Every other setting passes through to validation.
-			$remapped[ $key ] = $value;
-		}
-
-		return $remapped;
 	}
 
 	/**

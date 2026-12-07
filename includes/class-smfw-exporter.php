@@ -87,6 +87,9 @@ class SMFW_Exporter {
 			'exported_at'       => current_time( 'c' ),
 			// Recorded for the operator's benefit when juggling several files.
 			'source_site'       => home_url(),
+			// The source's price separators. Costs below are already written
+			// without them; the importer uses them for values a person edited.
+			'number_format'     => $this->get_number_format(),
 			'shipping_classes'  => $this->collect_shipping_classes(),
 			'shipping_zones'    => $this->collect_shipping_zones(),
 			'shipping_settings' => $this->collect_general_settings(),
@@ -221,7 +224,7 @@ class SMFW_Exporter {
 				// paths and as a boolean in others; the importer accepts both.
 				'enabled'   => $method->enabled,
 				'order'     => $method->method_order,
-				'settings'  => is_array( $instance_option ) ? $instance_option : array(),
+				'settings'  => is_array( $instance_option ) ? $this->plain_numbers( $method, $instance_option ) : array(),
 			);
 		}
 
@@ -232,6 +235,51 @@ class SMFW_Exporter {
 			'locations'    => $locations,
 			'methods'      => $methods,
 		);
+	}
+
+	/**
+	 * The site's price thousand and decimal separators.
+	 *
+	 * The ones WooCommerce's own cost fields use to read a typed cost
+	 * (`NumberUtil::sanitize_cost_in_current_locale()`).
+	 *
+	 * @return array
+	 */
+	private function get_number_format() {
+		return array(
+			'thousand_separator' => wc_get_price_thousand_separator(),
+			'decimal_separator'  => wc_get_price_decimal_separator(),
+		);
+	}
+
+	/**
+	 * Write a method's costs, amounts and cost formulas as plain numbers.
+	 *
+	 * So an export file never carries this site's separators (see
+	 * SMFW_Number_Format). A value that is not a number in this site's format
+	 * is exported as it is; the import reports it.
+	 *
+	 * @param WC_Shipping_Method $method   Method instance.
+	 * @param array              $settings Its stored settings.
+	 * @return array
+	 */
+	private function plain_numbers( WC_Shipping_Method $method, array $settings ) {
+		$fields     = $method->get_instance_form_fields();
+		$separators = array(
+			'thousand' => wc_get_price_thousand_separator(),
+			'decimal'  => wc_get_price_decimal_separator(),
+		);
+
+		foreach ( $settings as $key => $value ) {
+			$field = isset( $fields[ $key ] ) ? $fields[ $key ] : null;
+
+			if ( SMFW_Number_Format::is_number_setting( (string) $key, $field ) ) {
+				$result           = SMFW_Number_Format::normalize( $value, $separators );
+				$settings[ $key ] = $result['value'];
+			}
+		}
+
+		return $settings;
 	}
 
 	/**

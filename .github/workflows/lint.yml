@@ -1,7 +1,7 @@
-# Every pull request: may it be published (.github/license-check.sh), PHP syntax on the oldest PHP the plugin
-# supports (its "Requires PHP") and on the newest, and the WordPress Coding Standards. Self-contained: a public
-# repository cannot use a private repository's workflows or actions. Secrets are kept out by GitHub's push
-# protection (Settings > Code security), which blocks a push that contains one.
+# Every pull request: may it be published (.github/license-check.sh), PHP syntax and the unit tests (tests/run.php)
+# on the oldest PHP the plugin supports (its "Requires PHP") and on the newest, and the WordPress Coding Standards.
+# Self-contained: a public repository cannot use a private repository's workflows or actions. Secrets are kept out by
+# GitHub's push protection (Settings > Code security), which blocks a push that contains one.
 name: Lint
 
 on:
@@ -43,11 +43,15 @@ jobs:
           coverage: none
       - name: PHP syntax (oldest supported)
         run: find . -name '*.php' -not -path './vendor/*' -not -path './node_modules/*' -print0 | xargs -0 -r -n1 -P4 php -l -n
+      - name: Unit tests (oldest supported)
+        run: php tests/run.php
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: latest
           coverage: none
       - name: PHP syntax (newest)
         run: find . -name '*.php' -not -path './vendor/*' -not -path './node_modules/*' -print0 | xargs -0 -r -n1 -P4 php -l -n
+      - name: Unit tests (newest)
+        run: php tests/run.php
       - name: WordPress Coding Standards (new findings fail; old ones are in .github/phpcs-baseline.json)
         run: bash .github/wpcs.sh

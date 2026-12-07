@@ -5,6 +5,51 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] — 2026-12-07
+
+### Fixed
+- Costs are stored as plain numbers, as WooCommerce's admin stores them when a
+  shipping method is saved: "." as decimal point and no thousand separator.
+  A cost copied as "1,000" was read by WooCommerce's cost formula as 1, since
+  it reads every comma as a decimal point. The import converts flat rate
+  costs, class costs and "no class" costs, local pickup costs, free shipping
+  minimum amounts and every price or decimal field of a method from the
+  source's number format, then runs them through the method's own validation.
+  In cost formulas (with `[qty]`, `[cost]`, `[fee]` or an operator) only the
+  thousand separator between digits is removed. The log marks every value it
+  converted.
+- On an update, a method's settings are replaced by the file's, so class
+  costs left under another site's class IDs by an earlier import are removed.
+
+### Added
+- The export records the source's price thousand and decimal separators
+  (`number_format`) and writes costs as plain numbers. Files from earlier
+  versions have no `number_format`: in their costs, a comma followed by exactly
+  three digits is read as a thousand separator, and the log marks each value
+  read this way.
+- "Zones that already exist here": skip them (the default), update them, or
+  add a copy. Update makes a zone's locations, order and methods those of the
+  file, the zone "Locations not covered by your other zones" included: its
+  methods are paired with the file's by type and order and updated in place,
+  the file's other methods are added and the zone's other methods removed.
+- "Create missing shipping classes", off by default. Unchecked, the import
+  creates no class: a cost whose class this site lacks is skipped and listed
+  as a warning.
+- The dry run lists every value it would store or change: each setting of a
+  method it would add, and each change, with old and new value, of a method
+  it would update.
+- Unit tests for the number conversion and the class cost mapping
+  (`tests/run.php`), run by the Lint workflow.
+
+### Changed
+- "Skip existing zones" is now the "Skip" choice of "Zones that already exist
+  here"; unchecking it is now "Add a copy".
+- Shipping classes are no longer created unless "Create missing shipping
+  classes" is checked.
+- A method's settings are the file's values plus the defaults of the fields
+  the file does not set, as before; on an update, settings the method had
+  that the file does not set are not kept.
+
 ## [2.0.2] — 2026-11-29
 
 Checked against the Plugin Handbook and the Plugins Team's list of common
