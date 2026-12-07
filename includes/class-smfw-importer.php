@@ -104,11 +104,18 @@ class SMFW_Importer {
 	private $class_slug_to_id = array();
 
 	/**
-	 * Slugs of the classes a dry run would create.
+	 * Classes a dry run would create, each with `name`, `slug` and `description`.
 	 *
-	 * @var string[]
+	 * @var array[]
 	 */
-	private $pending_class_slugs = array();
+	private $planned_classes = array();
+
+	/**
+	 * The stand-in IDs a dry run gives the classes it would create: ID => slug.
+	 *
+	 * @var array<int,string>
+	 */
+	private $planned_ids = array();
 
 	/**
 	 * Handle an import request.
@@ -236,13 +243,17 @@ class SMFW_Importer {
 	 * @return void
 	 */
 	private function run( array $data ) {
-		$this->separators          = $data['number_format'];
-		$this->source_classes      = $data['shipping_classes'];
-		$this->pending_class_slugs = array();
+		$this->separators      = $data['number_format'];
+		$this->source_classes  = $data['shipping_classes'];
+		$this->planned_classes = array();
 
 		$this->import_shipping_classes( $data );
 		$this->refresh_class_slug_map();
 		$this->import_shipping_zones( $data );
+
+		// Drop the dry run's planned classes from WooCommerce's list.
+		WC()->shipping()->shipping_classes = array();
+
 		$this->import_general_settings( $data );
 		$this->flush_shipping_caches();
 
@@ -300,7 +311,7 @@ class SMFW_Importer {
 			}
 
 			if ( $this->dry_run ) {
-				$this->pending_class_slugs[] = $class['slug'];
+				$this->planned_classes[] = $class;
 
 				$this->log[] = sprintf(
 					/* translators: 1: class name, 2: class slug. */
@@ -342,12 +353,18 @@ class SMFW_Importer {
 	/**
 	 * Rebuild the slug → term ID map from the classes now present on this site.
 	 *
-	 * Called after class import so freshly created classes are included.
+	 * Called after class import so freshly created classes are included. A dry
+	 * run creates none, so it adds the classes it would create under stand-in
+	 * IDs, counting down from PHP_INT_MAX, which no term reaches. Methods then
+	 * get the same fields as after a real import (the flat rate's class costs,
+	 * "no class" cost and calculation type exist only on a site with classes),
+	 * and the preview shows what the import would store.
 	 *
 	 * @return void
 	 */
 	private function refresh_class_slug_map() {
 		$this->class_slug_to_id = array();
+		$this->planned_ids      = array();
 
 		// WooCommerce caches the class list for the request, and the flat rate
 		// method builds its class_cost_<id> fields from it. Classes created a
@@ -368,6 +385,28 @@ class SMFW_Importer {
 		foreach ( $terms as $term ) {
 			$this->class_slug_to_id[ $term->slug ] = (int) $term->term_id;
 		}
+
+		if ( ! $this->planned_classes ) {
+			return;
+		}
+
+		foreach ( $this->planned_classes as $i => $class ) {
+			$id      = PHP_INT_MAX - $i;
+			$terms[] = new WP_Term(
+				(object) array(
+					'term_id'     => $id,
+					'name'        => $class['name'],
+					'slug'        => $class['slug'],
+					'description' => $class['description'],
+					'taxonomy'    => 'product_shipping_class',
+				)
+			);
+
+			$this->class_slug_to_id[ $class['slug'] ] = $id;
+			$this->planned_ids[ $id ]                 = $class['slug'];
+		}
+
+		WC()->shipping()->shipping_classes = $terms;
 	}
 
 	/**
@@ -841,7 +880,7 @@ class SMFW_Importer {
 	 * }
 	 */
 	private function prepare_settings( WC_Shipping_Method $method, array $method_data ) {
-		$mapped    = SMFW_Class_Cost_Mapper::map( $method_data['settings'], $this->source_classes, $this->class_slug_to_id, $this->pending_class_slugs );
+		$mapped    = SMFW_Class_Cost_Mapper::map( $method_data['settings'], $this->source_classes, $this->class_slug_to_id );
 		$lines     = array();
 		$converted = array();
 
@@ -851,21 +890,28 @@ class SMFW_Importer {
 
 		$settings = SMFW_Import_Sanitizer::validate_method_settings( $method, $mapped['settings'], $this->separators, $lines, $converted );
 
-		// Costs of classes that a dry run does not create: converted for the preview.
-		foreach ( $mapped['pending'] as $slug => $value ) {
-			$pending = array();
-			$value   = SMFW_Import_Sanitizer::normalize_number( $slug, $value, $this->separators, $lines, $pending );
-			$lines[] = sprintf(
-				/* translators: 1: class slug, 2: cost. */
-				esc_html__( '🔍 Cost of the new class "%1$s": %2$s', 'shipping-migrator-for-woocommerce' ),
-				esc_html( $slug ),
-				esc_html( $this->format_value( $value ) )
-			) . $this->describe_conversion( $pending, $slug );
+		// Warnings name keys; a dry run's stand-in class IDs mean nothing.
+		$labels = array();
+		foreach ( $this->planned_ids as $id => $slug ) {
+			$labels[ 'class_cost_' . $id ] = esc_html( $this->key_label( 'class_cost_' . $id ) );
+		}
+		foreach ( $lines as $i => $line ) {
+			$lines[ $i ] = strtr( $line, $labels );
+		}
+
+		// Headings are stored empty, as WooCommerce stores them, but are no
+		// setting to report.
+		$headings = array();
+		foreach ( $method->get_instance_form_fields() as $key => $field ) {
+			if ( 'title' === $method->get_field_type( $field ) ) {
+				$headings[] = $key;
+			}
 		}
 
 		return array(
 			'settings'  => $settings,
-			'file_keys' => array_keys( array_intersect_key( $settings, $mapped['settings'] ) ),
+			'file_keys' => array_diff( array_keys( array_intersect_key( $settings, $mapped['settings'] ) ), $headings ),
+			'headings'  => $headings,
 			'converted' => $converted,
 			'lines'     => $lines,
 		);
@@ -880,19 +926,20 @@ class SMFW_Importer {
 	private function describe_class_cost( array $event ) {
 		switch ( $event['status'] ) {
 			case SMFW_Class_Cost_Mapper::MAPPED:
+				if ( $this->planned_slug( $event['new_key'] ) ) {
+					return sprintf(
+						/* translators: 1: original key, 2: class slug. */
+						esc_html__( '↔ %1$s → the class "%2$s" this import creates', 'shipping-migrator-for-woocommerce' ),
+						esc_html( $event['key'] ),
+						esc_html( $event['slug'] )
+					);
+				}
+
 				return sprintf(
 					/* translators: 1: original key, 2: new key, 3: class slug. */
 					esc_html__( '↔ %1$s → %2$s (class "%3$s")', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $event['key'] ),
 					esc_html( $event['new_key'] ),
-					esc_html( $event['slug'] )
-				);
-
-			case SMFW_Class_Cost_Mapper::PENDING:
-				return sprintf(
-					/* translators: 1: original key, 2: class slug. */
-					esc_html__( '↔ %1$s → the class "%2$s" this import creates', 'shipping-migrator-for-woocommerce' ),
-					esc_html( $event['key'] ),
 					esc_html( $event['slug'] )
 				);
 
@@ -932,7 +979,7 @@ class SMFW_Importer {
 				$lines[] = sprintf(
 					/* translators: 1: settings key, 2: value. */
 					esc_html__( '%1$s: %2$s', 'shipping-migrator-for-woocommerce' ),
-					esc_html( $key ),
+					esc_html( $this->key_label( $key ) ),
 					esc_html( $this->format_value( $settings[ $key ] ) )
 				) . $this->describe_conversion( $prepared['converted'], $key );
 			}
@@ -940,7 +987,7 @@ class SMFW_Importer {
 			return $lines;
 		}
 
-		foreach ( $settings as $key => $value ) {
+		foreach ( array_diff_key( $settings, array_flip( $prepared['headings'] ) ) as $key => $value ) {
 			if ( array_key_exists( $key, $stored ) && $this->format_value( $stored[ $key ] ) === $this->format_value( $value ) ) {
 				continue;
 			}
@@ -948,7 +995,7 @@ class SMFW_Importer {
 			$lines[] = sprintf(
 				/* translators: 1: settings key, 2: current value, 3: new value. */
 				esc_html__( '%1$s: %2$s → %3$s', 'shipping-migrator-for-woocommerce' ),
-				esc_html( $key ),
+				esc_html( $this->key_label( $key ) ),
 				array_key_exists( $key, $stored ) ? esc_html( $this->format_value( $stored[ $key ] ) ) : esc_html__( '(not set)', 'shipping-migrator-for-woocommerce' ),
 				esc_html( $this->format_value( $value ) )
 			) . $this->describe_conversion( $prepared['converted'], $key );
@@ -964,6 +1011,44 @@ class SMFW_Importer {
 		}
 
 		return $lines;
+	}
+
+	/**
+	 * The slug of the class a dry run would create, for a class cost key under
+	 * its stand-in ID.
+	 *
+	 * @param string $key Settings key.
+	 * @return string The slug, or '' when the key is not such a class cost.
+	 */
+	private function planned_slug( $key ) {
+		if ( 1 !== preg_match( '/^class_cost_(\d+)$/', (string) $key, $matches ) ) {
+			return '';
+		}
+
+		$id = (int) $matches[1];
+
+		return isset( $this->planned_ids[ $id ] ) ? $this->planned_ids[ $id ] : '';
+	}
+
+	/**
+	 * A settings key as the log shows it: the cost of a class a dry run would
+	 * create is named by its slug, as its stand-in ID means nothing.
+	 *
+	 * @param string $key Settings key.
+	 * @return string
+	 */
+	private function key_label( $key ) {
+		$slug = $this->planned_slug( $key );
+
+		if ( '' === $slug ) {
+			return (string) $key;
+		}
+
+		return sprintf(
+			/* translators: %s: class slug. */
+			__( 'cost of the new class "%s"', 'shipping-migrator-for-woocommerce' ),
+			$slug
+		);
 	}
 
 	/**

@@ -4,7 +4,7 @@ Tags: woocommerce, shipping, shipping zones, export, import
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.1.0
+Stable tag: 2.1.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,6 +48,10 @@ Files exported before version 2.1.0 do not record the source's number format. In
 It contains your store's shipping configuration and its address. Treat it like any other configuration backup.
 
 == Changelog ==
+
+= 2.1.1 =
+* A dry run with "Create missing shipping classes" checked now lists the costs of the classes it would create and the "no class" cost and calculation type, as the import stores them, instead of reporting such methods as unchanged or those settings as skipped.
+* The flat rate's "Shipping class costs" heading is no longer reported as a skipped setting.
 
 = 2.1.0 =
 * Costs are stored as plain numbers, as WooCommerce stores them when you save a shipping method. A cost copied as "1,000" was charged as 1. The export records the source's number format and writes plain numbers; older files are read with a guess that the log marks.

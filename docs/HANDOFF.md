@@ -4,6 +4,17 @@ Updated by every pull request. The next Claude session starts here. This reposit
 
 ## State
 
+- Version 2.1.1 (pull request open, to be released after the merge): three corrections to the import log. A dry run
+  with "Create missing shipping classes" gives the classes it would create stand-in IDs (counting down from
+  `PHP_INT_MAX`) and puts them in WooCommerce's class list for the request
+  (`WC()->shipping()->shipping_classes`, reset after the zones step), so methods get the fields they have after the
+  real import: the flat rate's `class_cost_<id>`, `no_class_cost` and `type` exist only on a site with shipping
+  classes. The preview then lists those costs (named by the class's slug, never by the stand-in ID) instead of
+  "unchanged" and "not a setting … skipped". The mapper's `PENDING` status is gone: a planned class maps like any
+  other. Title-type fields (the flat rate's `class_costs` heading) are stored empty, as WooCommerce stores them,
+  without a warning and without a line in the list of changes. Checked in the session: WPCS, the unit tests, and the
+  stubbed smoke test of a site without classes (dry run without and with class creation, the real import, then a
+  dry run reporting the method unchanged; the dry run listed the same values the import stored).
 - Version 2.1.0 (merged and released on WordPress.org on 2026-12-07 through the workflow, with the zip attached to the
   GitHub release): costs are stored as plain numbers, and existing zones can be updated.
   `includes/class-smfw-number-format.php` converts costs, class costs, minimum amounts, price and decimal fields and
@@ -74,7 +85,10 @@ Updated by every pull request. The next Claude session starts here. This reposit
    with the next release: the directory shows the readme of `tags/<Stable tag>/`, and the release workflow never
    changes a published tag. A readme-only update would need its own step that commits `readme.txt` to `trunk/` and
    to the stable tag; that, and the directory's banner and icon in `assets/`, are the owner's choice. The FAQ answer
-   on products and classes (it no longer says classes are always created) is fixed on `main` and goes out this way.
+   on products and classes (it no longer says classes are always created) goes out with 2.1.1.
+7. 2.1.1 changes two log strings (one removed, one added: `cost of the new class "%s"`): regenerate
+   `languages/shipping-migrator-for-woocommerce.pot` with WP-CLI (`wp i18n make-pot`), as for 2.1.0. The session
+   could not run WP-CLI.
 
 ## Open questions for the owner
 

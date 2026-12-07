@@ -3,7 +3,7 @@
  * Plugin Name:          Shipping Migrator for WooCommerce
  * Plugin URI:           https://github.com/msabolik/shipping-migrator-for-woocommerce
  * Description:          Export and import WooCommerce shipping zones, methods, classes and settings, with per-class costs remapped to the target site.
- * Version:              2.1.0
+ * Version:              2.1.1
  * Requires at least:    6.0
  * Requires PHP:         7.4
  * Author:               Marko Sabolić
@@ -86,7 +86,7 @@ defined( 'ABSPATH' ) || exit;
  * Used for cache busting the admin stylesheet and stamped into export files
  * so an importer can tell which version produced the data.
  */
-define( 'SMFW_VERSION', '2.1.0' );
+define( 'SMFW_VERSION', '2.1.1' );
 
 /** Absolute path to the main plugin file, for hooks that need it. */
 define( 'SMFW_PLUGIN_FILE', __FILE__ );
