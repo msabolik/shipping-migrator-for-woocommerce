@@ -45,23 +45,36 @@ Updated by every pull request. The next Claude session starts here. This reposit
 - Releases reach WordPress.org through `.github/workflows/wordpress-org.yml` (`.github/wordpress-org-release.sh`),
   tested against a local SVN repository: a first release and a second one that removes a file go through; a
   version already released and one that does not match the plugin are refused.
+- Checked after the 2.1.0 release (2026-12-07): the release zip is byte for byte `git archive v2.1.0` (no `tests/`,
+  `docs/`, `.github/`); header, `SMFW_VERSION`, `Stable tag` and the changelogs agree; Plugin Check 2.2.0 with every
+  check, experimental and low severity included, finds nothing on the release zip (WordPress 7.1, WooCommerce
+  11.3); WPCS 0 findings; the unit tests pass; the directory shows 2.1.0. A smoke test of the release zip on two
+  clean sites with WP_DEBUG (source with "." and "," as separators): export, dry run, import with "Create missing
+  shipping classes" and "Update", then the same import again: costs stored as plain numbers (`1000.50`), class
+  costs remapped, nothing in debug.log from the plugin. `languages/shipping-migrator-for-woocommerce.pot`
+  regenerated with WP-CLI (104 strings, no warnings).
 - `CLAUDE.md`: no claude.ai session links in commits, pull requests, issues or comments (2026-11-30).
 
 ## Next steps
 
-1. `languages/shipping-migrator-for-woocommerce.pot` still has 2.0.2's strings: WP-CLI could not run in the session
-   that wrote 2.1.0. Regenerate it with `wp i18n make-pot . languages/shipping-migrator-for-woocommerce.pot
-   --exclude=tests,docs,.github` (translate.wordpress.org builds its own from the code, so this is only the copy in
-   the repository).
-2. The plugin is approved on WordPress.org (2026-11-30). Releasing is publishing a GitHub release for the tag
+1. The plugin is approved on WordPress.org (2026-11-30). Releasing is publishing a GitHub release for the tag
    `vX.Y.Z`: `.github/workflows/wordpress-org.yml` puts it in SVN (`trunk/` and `tags/X.Y.Z`) and attaches the zip.
    Its SVN password is the secret `SVN_PASSWORD` of the environment `wordpress-org` (release tags `v*` only), set
    by the owner. 2.0.2 went out through it on 2026-11-30, 2.1.0 on 2026-12-07.
-3. The directory page has no banner, icon or screenshots yet: they go in SVN's `assets/` folder (the Plugin
+2. The directory page has no banner, icon or screenshots yet: they go in SVN's `assets/` folder (the Plugin
    Assets handbook page), which this workflow does not touch. Adding them is the owner's choice.
-4. WordPress 7.2 is due on 2026-12-08: the next Compatibility run opens the issue "Compatibility check" for it.
-5. WooCommerce 11.6 will require PHP 8.1 (developer advisory of 2026-09-29). Raising `Requires PHP`, `Requires at
+3. WordPress 7.2 is due on 2026-12-08: the next Compatibility run opens the issue "Compatibility check" for it.
+4. WooCommerce 11.6 will require PHP 8.1 (developer advisory of 2026-09-29). Raising `Requires PHP`, `Requires at
    least` (6.0) or `WC requires at least` (7.0) is the owner's decision.
+5. Next release (behaviour, so a version bump): the "General Shipping Settings" part of the import log says
+   "Updated" for every option, even when its value is already the file's (a second import of the same file shows
+   zones and methods as unchanged, but the options as updated). Compare before `update_option()` and log
+   "unchanged" as the zones do.
+6. A change to `readme.txt` alone (for example `Tested up to` once WordPress 7.2 is out) reaches the directory only
+   with the next release: the directory shows the readme of `tags/<Stable tag>/`, and the release workflow never
+   changes a published tag. A readme-only update would need its own step that commits `readme.txt` to `trunk/` and
+   to the stable tag; that, and the directory's banner and icon in `assets/`, are the owner's choice. The FAQ answer
+   on products and classes (it no longer says classes are always created) is fixed on `main` and goes out this way.
 
 ## Open questions for the owner
 
