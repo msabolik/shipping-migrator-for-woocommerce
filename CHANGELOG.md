@@ -5,6 +5,18 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1] — 2026-12-07
+
+### Fixed
+- A dry run with "Create missing shipping classes" now shows what the import
+  would store. It counted the classes it would create as absent, so a method
+  that only gained their costs was reported as unchanged, and the flat rate's
+  "no class" cost and calculation type (fields WooCommerce shows only on a
+  site with shipping classes) were reported as skipped although the import
+  stores them. The costs of those classes are named by the class's slug.
+- The flat rate's "Shipping class costs" heading is no longer reported as a
+  skipped setting, nor as a changed value.
+
 ## [2.1.0] — 2026-12-07
 
 ### Fixed

@@ -236,13 +236,20 @@ smfw_assert_same(
 		$smfw_map['events']
 	)
 );
-smfw_assert_same( 'no pending costs', array(), $smfw_map['pending'] );
 
-// In a dry run that would create "bulky", its cost is pending.
-$smfw_map = SMFW_Class_Cost_Mapper::map( $smfw_settings, $smfw_source_classes, array( 'heavy' => 15 ), array( 'bulky' ) );
+// A class the import is about to create maps like any other once it is in
+// the slug map (a dry run puts it there under a planned ID).
+$smfw_map = SMFW_Class_Cost_Mapper::map(
+	$smfw_settings,
+	$smfw_source_classes,
+	array(
+		'heavy' => 15,
+		'bulky' => PHP_INT_MAX,
+	)
+);
 
-smfw_assert_same( 'pending cost', array( 'bulky' => '500' ), $smfw_map['pending'] );
-smfw_assert_same( 'pending event', SMFW_Class_Cost_Mapper::PENDING, $smfw_map['events'][1]['status'] );
+smfw_assert_same( 'planned class cost', '500', $smfw_map['settings'][ 'class_cost_' . PHP_INT_MAX ] );
+smfw_assert_same( 'planned class event', SMFW_Class_Cost_Mapper::MAPPED, $smfw_map['events'][1]['status'] );
 
 printf( "%d checks, %d failed.\n", $smfw_count, $smfw_failures );
 exit( $smfw_failures > 0 ? 1 : 0 );

@@ -37,13 +37,6 @@ class SMFW_Class_Cost_Mapper {
 	const MAPPED = 'mapped';
 
 	/**
-	 * The class does not exist here yet; the import creates it (dry run).
-	 *
-	 * @var string
-	 */
-	const PENDING = 'pending';
-
-	/**
 	 * The class does not exist on this site; the cost is left out.
 	 *
 	 * @var string
@@ -61,18 +54,16 @@ class SMFW_Class_Cost_Mapper {
 	/**
 	 * Map every `class_cost_<id>` key of a method's settings.
 	 *
-	 * @param array    $settings       Method settings from the file.
-	 * @param array    $source_classes The file's classes, each with `term_id` and `slug`.
-	 * @param array    $slug_to_id     This site's classes: slug => term ID.
-	 * @param string[] $pending_slugs  Slugs of classes the import would create (dry run).
+	 * @param array $settings       Method settings from the file.
+	 * @param array $source_classes The file's classes, each with `term_id` and `slug`.
+	 * @param array $slug_to_id     This site's classes: slug => term ID.
 	 * @return array {
 	 *     @type array $settings The settings, with class costs under this site's IDs.
-	 *     @type array $pending  Costs of classes still to be created: slug => value.
 	 *     @type array $events   One per class cost: `status` (a class constant),
 	 *                           `key`, `new_key`, `slug` and `value`.
 	 * }
 	 */
-	public static function map( array $settings, array $source_classes, array $slug_to_id, array $pending_slugs = array() ) {
+	public static function map( array $settings, array $source_classes, array $slug_to_id ) {
 		$id_to_slug = array();
 
 		foreach ( $source_classes as $class ) {
@@ -83,7 +74,6 @@ class SMFW_Class_Cost_Mapper {
 
 		$result = array(
 			'settings' => array(),
-			'pending'  => array(),
 			'events'   => array(),
 		);
 
@@ -104,9 +94,6 @@ class SMFW_Class_Cost_Mapper {
 				$status                         = self::MAPPED;
 				$new_key                        = 'class_cost_' . (int) $slug_to_id[ $slug ];
 				$result['settings'][ $new_key ] = $value;
-			} elseif ( in_array( $slug, $pending_slugs, true ) ) {
-				$status                     = self::PENDING;
-				$result['pending'][ $slug ] = $value;
 			} else {
 				$status = self::MISSING;
 			}

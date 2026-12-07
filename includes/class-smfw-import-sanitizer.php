@@ -179,7 +179,13 @@ class SMFW_Import_Sanitizer {
 		$clean = array_merge( array_fill_keys( array_keys( $fields ), '' ), wp_list_pluck( $fields, 'default' ) );
 
 		foreach ( $settings as $key => $value ) {
-			if ( ! isset( $fields[ $key ] ) || 'title' === $method->get_field_type( $fields[ $key ] ) ) {
+			// A heading such as the flat rate's "Shipping class costs": stored
+			// empty by WooCommerce, like the default above, and not a setting.
+			if ( isset( $fields[ $key ] ) && 'title' === $method->get_field_type( $fields[ $key ] ) ) {
+				continue;
+			}
+
+			if ( ! isset( $fields[ $key ] ) ) {
 				$log[] = sprintf(
 					/* translators: %s: settings key. */
 					esc_html__( '⚠ %s — not a setting of this method on this site, skipped', 'shipping-migrator-for-woocommerce' ),
