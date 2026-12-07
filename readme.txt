@@ -33,7 +33,7 @@ You can also download the zip of any release from https://github.com/msabolik/sh
 
 = Does it copy which products belong to which shipping class? =
 
-No. It moves the shipping configuration, not the catalogue: it creates the classes and remaps the per-class costs, but assigning products to classes is part of your product import.
+No. It moves the shipping configuration, not the catalogue: it remaps the per-class costs and, if you check "Create missing shipping classes", creates the classes the site lacks, but assigning products to classes is part of your product import.
 
 = What happens when I import the same file twice? =
 
