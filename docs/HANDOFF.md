@@ -4,7 +4,8 @@ Updated by every pull request. The next Claude session starts here. This reposit
 
 ## State
 
-- Version 2.1.1 (pull request open, to be released after the merge): three corrections to the import log. A dry run
+- Version 2.1.1 (merged and released on WordPress.org on 2026-12-07 through the workflow, with the zip attached to the
+  GitHub release): three corrections to the import log. A dry run
   with "Create missing shipping classes" gives the classes it would create stand-in IDs (counting down from
   `PHP_INT_MAX`) and puts them in WooCommerce's class list for the request
   (`WC()->shipping()->shipping_classes`, reset after the zones step), so methods get the fields they have after the
@@ -71,7 +72,7 @@ Updated by every pull request. The next Claude session starts here. This reposit
 1. The plugin is approved on WordPress.org (2026-11-30). Releasing is publishing a GitHub release for the tag
    `vX.Y.Z`: `.github/workflows/wordpress-org.yml` puts it in SVN (`trunk/` and `tags/X.Y.Z`) and attaches the zip.
    Its SVN password is the secret `SVN_PASSWORD` of the environment `wordpress-org` (release tags `v*` only), set
-   by the owner. 2.0.2 went out through it on 2026-11-30, 2.1.0 on 2026-12-07.
+   by the owner. 2.0.2 went out through it on 2026-11-30, 2.1.0 and 2.1.1 on 2026-12-07.
 2. The directory page has no banner, icon or screenshots yet: they go in SVN's `assets/` folder (the Plugin
    Assets handbook page), which this workflow does not touch. Adding them is the owner's choice.
 3. WordPress 7.2 is due on 2026-12-08: the next Compatibility run opens the issue "Compatibility check" for it.
