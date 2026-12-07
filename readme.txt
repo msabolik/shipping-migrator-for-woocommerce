@@ -4,7 +4,7 @@ Tags: woocommerce, shipping, shipping zones, export, import
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.0.2
+Stable tag: 2.1.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,9 +14,11 @@ Export and import WooCommerce shipping zones, methods, classes and settings betw
 
 WooCommerce has no built-in export for its shipping configuration. Shipping Migrator for WooCommerce moves it from one site to another: shipping classes, zones with their locations (the "Locations not covered by your other zones" zone included), every shipping method instance with its settings, enabled state and order, and, if you opt in, the general shipping options.
 
-Flat rate costs per shipping class are stored under the class's term ID, which differs from site to site. The import maps each one through the class's slug to the class on the target site, and lists every rewritten key in its log. A cost whose class does not exist on the target is skipped and flagged in the log, so it can never land on a different class.
+Flat rate costs per shipping class are stored under the class's term ID, which differs from site to site. The import maps each one through the class's slug to the class on the target site, and lists every rewritten key in its log. A cost whose class does not exist on the target is skipped and flagged in the log, so it can never land on a different class. Missing classes are created only if you ask for it.
 
-The import only adds: it never deletes or updates anything in place. A dry run, on by default, lists what would be created or skipped without writing anything.
+Costs are stored as plain numbers, the way WooCommerce stores them when you save a shipping method: the source's thousand separators are removed and its decimal separator becomes a point. A cost written as "1,000" would otherwise be charged as 1.
+
+By default the import only adds, and skips zones whose name already exists. You can also have it update those zones: their locations, order and methods become those of the file. It never deletes a zone or a shipping class. A dry run, on by default, lists everything it would create, change or remove, down to each value, without writing anything.
 
 The plugin works only for users who can manage WooCommerce, and it stores nothing of its own beyond a short-lived admin notice.
 
@@ -35,13 +37,23 @@ No. It moves the shipping configuration, not the catalogue: it creates the class
 
 = What happens when I import the same file twice? =
 
-With "Skip existing zones" on (the default), zones whose name already exists are skipped whole, and the fallback zone gets no second method of a type it already has. Nothing is updated in place, so to apply a changed rate, delete the zone on the target first, then import.
+With "Skip" chosen for existing zones (the default), zones whose name already exists are skipped whole, and the fallback zone gets no second method of a type it already has. With "Update", each of those zones is brought in line with the file: changed rates are applied, methods the file does not have are removed, and a second import changes nothing. Run it as a dry run first: the log lists every value that would change.
+
+= Why does the log say a comma was read as a thousand separator? =
+
+Files exported before version 2.1.0 do not record the source's number format. In their costs, a comma followed by exactly three digits ("1,000") is read as a thousand separator, and every value read this way is marked in the log, so you can check it. Export the file again with 2.1.0 or later to avoid the guess.
 
 = Is the export file safe to share? =
 
 It contains your store's shipping configuration and its address. Treat it like any other configuration backup.
 
 == Changelog ==
+
+= 2.1.0 =
+* Costs are stored as plain numbers, as WooCommerce stores them when you save a shipping method. A cost copied as "1,000" was charged as 1. The export records the source's number format and writes plain numbers; older files are read with a guess that the log marks.
+* Existing zones can now be updated from the file (locations, order, methods), not only skipped or copied.
+* Missing shipping classes are created only when "Create missing shipping classes" is checked; otherwise their costs are skipped with a warning.
+* The dry run lists every value it would store or change.
 
 = 2.0.2 =
 * After an import the screen reloads with the log, so refreshing the page no longer submits the file again.

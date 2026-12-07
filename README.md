@@ -43,28 +43,45 @@ slug         →  new term ID   (from the target site)
 Every rewritten key is reported in the import log:
 
 ```
-↔ class_cost_42 → class_cost_17 (class "fragile", cost: 5.00)
-↔ class_cost_51 → class_cost_23 (class "bulky", cost: 12.00)
-⚠ class_cost_88 (class "cold-chain") — no matching class on target site, skipped
+↔ class_cost_42 → class_cost_17 (class "fragile")
+↔ class_cost_51 → class_cost_23 (class "bulky")
+⚠ class_cost_88 (class "cold-chain") — no matching class on this site, skipped
+⚠ class_cost_93 — its class no longer exists on the source site, skipped
 ```
 
 Keys that can't be resolved are **skipped and flagged**. Kept under the old ID, a cost would apply to whatever class happens to have that ID on the target site, or to none. The log line tells you which cost to set by hand.
 
 Every other value in the file is checked before it is stored, too: method settings with each method's own WooCommerce field validation, general options against the values WooCommerce allows, and locations, method types and classes against what exists on the target site. Anything that fails is skipped and listed in the log.
 
+### Costs are stored as plain numbers
+
+WooCommerce stores costs with "." as decimal point and no thousand separator: its admin converts what you type when you save a plain cost. Cost formulas are stored as typed, and older versions and other tools stored plain costs as typed too. Such a value is charged wrongly: the flat rate's cost formula reads **every comma as a decimal point**, so "1,000" is charged as 1 and "1,670 * [qty]" as 1.67 per item.
+
+So the export records the source's price separators (`number_format`) and writes costs as plain numbers, and the import converts each cost, class cost, minimum amount and price or decimal field from the source's format, then runs it through the method's own validation, as a save in wp-admin would:
+
+| On the source | Separators | Stored |
+|---|---|---|
+| `1,000` | `,` thousands, `.` decimals | `1000` |
+| `1.000,50` | `.` thousands, `,` decimals | `1000.50` |
+| `1,670 * [qty]` | `,` thousands | `1670 * [qty]` |
+| `0.1 * [qty]` | any | `0.1 * [qty]` |
+
+In a formula only a thousand separator between digits (groups of three) is removed; everything else stays as typed. Files from before 2.1.0 do not record the separators: in their costs, a comma followed by exactly three digits is read as a thousand separator, and the log marks every value read this way.
+
 ## What it handles
 
-- **Shipping classes** — the class definitions themselves (name, slug, description), created by slug; existing ones are left alone
+- **Shipping classes** — the class definitions themselves (name, slug, description), created by slug if you check "Create missing shipping classes"; existing ones are left alone
 - **Shipping zones** — name, sort order and all location rules (country, state, postcode, continent)
-- **Zone 0** — the implicit "Locations not covered by your other zones" zone, whose methods are usually a store's fallback rates and are easy to lose in a migration. Guarded against duplication on re-import, since "Skip existing zones" cannot apply to a zone that always exists
+- **Zone 0** — the implicit "Locations not covered by your other zones" zone, whose methods are usually a store's fallback rates and are easy to lose in a migration. Guarded against duplication on re-import (it always exists, so it is never "skipped"), or updated like any other zone with "Update"
 - **Shipping methods** — every instance with its full settings, enabled state and sort order
 - **Shipping class costs** — remapped as described above
+- **Costs** — stored as plain numbers, as described above
 - **General shipping options** — opt-in, off by default
 - **Cache invalidation** — WooCommerce shipping transients are flushed after import
 
 ## What it deliberately doesn't do
 
-**It never deletes anything.** The import is purely additive. A migration tool that can wipe a live store's shipping setup is a liability, so the destructive half was left out.
+**It never deletes a zone or a shipping class.** By default the import only adds. Only when you choose to **update** existing zones does it remove something: the methods of those zones that the file does not have. A dry run lists each of them first.
 
 **General settings are opt-in.** These options control which countries the store ships to. Importing them by default could stop a live store selling to its own market, so the checkbox starts unchecked.
 
@@ -111,31 +128,30 @@ On the target site, go to the same screen, upload the file, and choose your opti
 | Option | Default | What it does |
 |---|---|---|
 | **Dry run** | ✅ On | Produces the full log without writing anything |
-| **Skip existing zones** | ✅ On | Won't duplicate a zone whose name already exists |
+| **Create missing shipping classes** | ⬜ Off | Creates the file's classes this site lacks; unchecked, their costs are skipped with a warning |
+| **Zones that already exist here** | Skip | **Skip** them, **Update** them from the file, or **Add a copy** |
 | **Import general shipping settings** | ⬜ Off | Overwrites shipping/selling country restrictions |
 
-**Always dry-run first.** The log lists every class, zone, location and method that a real run would create or skip. Only the per-setting lines (each remapped class cost, each value that fails validation) need the new method to exist, so they appear in the real run's log.
+**Always dry-run first.** The log lists every class, zone, location and method that a real run would create, update, remove or skip, and every value it would store or change, with the value in the file when it was converted.
 
 ### What happens on re-import
 
-Nothing is ever updated in place — the import creates or skips.
+| | Skip (default) | Update | Add a copy |
+|---|---|---|---|
+| Shipping classes | Skipped if the slug exists | Same | Same |
+| Named zones | Skipped entirely, methods included | Locations, order and methods made those of the file | A second zone with the same name is created |
+| Zone 0 methods | Skipped if a method of that type is already there | Made those of the file, like a named zone | Same as Skip |
+| General settings | Overwritten, if opted in | Same | Same |
 
-| | Skip existing zones ✅ (default) | Skip existing zones ⬜ |
-|---|---|---|
-| Shipping classes | Skipped if the slug exists (the checkbox does not apply) | Same |
-| Named zones | Skipped entirely, methods included | A second zone with the same name is created |
-| Zone 0 methods | Skipped if a method of that type is already there | Same — the guard is always on for zone 0 |
-| General settings | Overwritten, if opted in | Same |
-
-Because named zones are skipped whole, editing a rate on the source and re-importing will **not** update the target. Delete the zone there first, then import.
+**Update** pairs the file's methods with the zone's by type, in their order: the first flat rate in the file updates the zone's first flat rate, and so on. Updated methods keep their instance IDs; their settings are replaced by the file's (fields the file does not set get their defaults). The file's other methods are added and the zone's other methods are removed. Importing the same file again changes nothing, and the log says so.
 
 ## How the remapping works
 
-The interesting code is `SMFW_Importer::remap_class_costs()`.
+The interesting code is `SMFW_Class_Cost_Mapper::map()`.
 
 Import runs in a fixed order, and the order is load-bearing:
 
-1. **Shipping classes are imported first.** Any class in the file that doesn't already exist here (matched by slug) is created.
+1. **Shipping classes are imported first.** If you checked "Create missing shipping classes", any class in the file that doesn't already exist here (matched by slug) is created.
 2. **The slug → term ID map is rebuilt** from the classes now present on this site — including the ones just created. Building this map before step 1 would miss them.
 3. **Zones and methods are imported.** As each method's settings are written, every `class_cost_<digits>` key is passed through the two-hop lookup.
 
@@ -150,9 +166,9 @@ Zone 0 is special-cased throughout. `WC_Shipping_Zones::get_zones()` omits it be
 - **Product-to-class assignments are not migrated.** The plugin moves shipping *configuration*, not catalogue data. It creates the classes and rewires the per-class costs, but which products belong to which class is a product-level taxonomy relationship, and products are outside this plugin's scope. After importing, assign products to their classes with your usual product import, or in bulk from **Products → All Products**.
 - **Existing classes are skipped, not updated.** If a class with the same slug already exists on the target, its name and description are left as they are. The slug is what the cost remapping needs, so a mismatched label is cosmetic — but it won't be reconciled for you.
 - **Third-party method settings are validated, not remapped.** They go through the method's own field validation like any other, but if a shipping plugin stores its own references to local IDs — carrier accounts, package templates — those aren't rewritten. Only `class_cost_*` keys are understood.
-- **Nothing is ever updated in place.** The import creates or skips; it never reconciles. Re-importing after changing a rate on the source will not update the target — the zone matches by name, gets skipped, and the changed method is never read. To apply changes, delete the zone on the target first, then import.
-- **Zone 0 duplicate guard is by method type, not instance.** Zone 0 always exists, so "Skip existing zones" cannot protect it. Instead, a method is skipped if the zone already contains one of that type — which makes re-import safe, but means that if zone 0 already has a flat rate and the file brings two, neither is added. Skipping is the safe direction to fail: a missing method is visible in the shipping settings, a silently duplicated rate is not.
-- **Method instances are always added, never updated.** Re-importing into a named zone that is not skipped adds a second copy of each method.
+- **Zones are updated only by name.** "Update" finds a zone by name, and pairs methods by type and order; a renamed zone is created anew, and a method moved between zones is removed from one and added to the other.
+- **Zone 0 duplicate guard is by method type, not instance.** With "Skip" or "Add a copy", a method is skipped if zone 0 already contains one of that type. "Update" pairs them instead.
+- **With "Add a copy", methods are always added.** The copy of a zone gets its own copy of each method.
 - **Enabled state and sort order are written directly to the WooCommerce table.** No public API exists for setting these on an existing instance. The write is prefix-correct and fully format-bound, but it's a documented deviation from the CRUD layer.
 
 ## Project structure
@@ -166,9 +182,12 @@ shipping-migrator-for-woocommerce/
 │   ├── class-smfw-exporter.php     Reads config, streams the JSON download
 │   ├── class-smfw-importer.php     Parses JSON, writes config, remaps IDs
 │   ├── class-smfw-import-sanitizer.php  Sanitises and validates the imported data
+│   ├── class-smfw-number-format.php     Converts costs to plain numbers
+│   ├── class-smfw-class-cost-mapper.php Maps class costs to this site's class IDs
 │   ├── class-smfw-admin-page.php   Renders the settings screen
 │   └── class-smfw-notices.php      One-shot admin notice storage
 ├── assets/css/admin.css            Admin screen styles
+├── tests/run.php                   Unit tests (php tests/run.php)
 └── languages/                      Translation template
 ```
 
@@ -190,6 +209,7 @@ The code follows the WordPress Coding Standards (tabs for indentation, Yoda cond
 ```bash
 .github/license-check.sh   # may this be published (license, headers, third-party code)
 .github/wpcs.sh            # WordPress Coding Standards (.github/wpcs.sh fix fixes formatting)
+php tests/run.php          # unit tests: number conversion and class cost mapping
 ```
 
 A monthly Compatibility workflow compares the versions this plugin is tested with against the newest WordPress and WooCommerce and runs WordPress's Plugin Check.

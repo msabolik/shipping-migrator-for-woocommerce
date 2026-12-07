@@ -4,6 +4,19 @@ Updated by every pull request. The next Claude session starts here. This reposit
 
 ## State
 
+- Version 2.1.0 (pull request open, 2026-12-07): costs are stored as plain numbers, and existing zones can be updated.
+  `includes/class-smfw-number-format.php` converts costs, class costs, minimum amounts, price and decimal fields and
+  cost formulas from the source's price separators, which the export now records (`number_format`) and writes out
+  already converted; files without them are read with a guess (a comma followed by exactly three digits is a
+  thousand separator) that the log marks. `includes/class-smfw-class-cost-mapper.php` maps `class_cost_<id>` by
+  slug (taken out of the importer). The import screen has "Create missing shipping classes" (off by default; then
+  such costs are skipped with a warning) and a choice for zones that already exist: Skip (default), Update (locations,
+  order, methods paired by type and order, updated in place, added or removed, zone 0 included) or Add a copy. The
+  dry run lists every value it would store or change. `tests/run.php` (no WordPress needed) tests the conversion and
+  the mapping; the Lint workflow runs it on PHP 7.4 and the newest PHP. Checked in the session: WPCS, the unit tests,
+  and the importer's paths (dry run, update twice, skip, add, class creation) against stubbed WordPress and
+  WooCommerce classes written from WooCommerce 11.3.1's source. Not run on a real site in the session (it could not
+  download WordPress or WooCommerce): the owner's test after the merge is in the pull request.
 - Version 2.0.2 (approved on WordPress.org and released there on 2026-11-30, the first release through the workflow): checked against the Plugin Handbook and the Plugins Team's common issues on
   developer.wordpress.org, and against the WordPress Codex (its "I18n for WordPress Developers" still has rules of
   its own: no translatable string starts or ends with whitespace, sentences are translated whole with their
@@ -34,14 +47,20 @@ Updated by every pull request. The next Claude session starts here. This reposit
 
 ## Next steps
 
-1. The plugin is approved on WordPress.org (2026-11-30). Releasing is publishing a GitHub release for the tag
+1. After 2.1.0 is merged: the owner's test on two sites (export, dry run, import with "Update"), as the pull request
+   describes, then a release.
+2. `languages/shipping-migrator-for-woocommerce.pot` still has 2.0.2's strings: WP-CLI could not run in the session
+   that wrote 2.1.0. Regenerate it with `wp i18n make-pot . languages/shipping-migrator-for-woocommerce.pot
+   --exclude=tests,docs,.github` (translate.wordpress.org builds its own from the code, so this is only the copy in
+   the repository).
+3. The plugin is approved on WordPress.org (2026-11-30). Releasing is publishing a GitHub release for the tag
    `vX.Y.Z`: `.github/workflows/wordpress-org.yml` puts it in SVN (`trunk/` and `tags/X.Y.Z`) and attaches the zip.
    Its SVN password is the secret `SVN_PASSWORD` of the environment `wordpress-org` (release tags `v*` only), set
    by the owner. 2.0.2 went out through it on 2026-11-30.
-2. The directory page has no banner, icon or screenshots yet: they go in SVN's `assets/` folder (the Plugin
+4. The directory page has no banner, icon or screenshots yet: they go in SVN's `assets/` folder (the Plugin
    Assets handbook page), which this workflow does not touch. Adding them is the owner's choice.
-3. WordPress 7.2 is due on 2026-12-08: the next Compatibility run opens the issue "Compatibility check" for it.
-4. WooCommerce 11.6 will require PHP 8.1 (developer advisory of 2026-09-29). Raising `Requires PHP`, `Requires at
+5. WordPress 7.2 is due on 2026-12-08: the next Compatibility run opens the issue "Compatibility check" for it.
+6. WooCommerce 11.6 will require PHP 8.1 (developer advisory of 2026-09-29). Raising `Requires PHP`, `Requires at
    least` (6.0) or `WC requires at least` (7.0) is the owner's decision.
 
 ## Open questions for the owner

@@ -89,3 +89,12 @@
 	list-style: disc;
 	margin-left: 20px;
 }
+
+/* The choice for existing zones, indented under its legend. */
+.smfw-options fieldset {
+	margin: 8px 0;
+}
+
+.smfw-options fieldset label {
+	margin-left: 24px;
+}
