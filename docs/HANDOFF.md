@@ -4,7 +4,8 @@ Updated by every pull request. The next Claude session starts here. This reposit
 
 ## State
 
-- Version 2.1.2 (pull request, not released): no long dashes (U+2014) anywhere in the repository, at the owner's
+- Version 2.1.2 (merged and released on WordPress.org on 2026-12-13 through the workflow, with the zip attached to
+  the GitHub release; it also publishes the readme's `Donate link`): no long dashes (U+2014) anywhere in the repository, at the owner's
   request. Translatable strings use a colon where they had a dash, and the import log's three section headings
   ("Shipping Classes", "Shipping Zones", "General Shipping Settings") lost the dashes around them; README, changelog
   headings (`## [x.y.z] - date`) and code comments were reworded. `languages/shipping-migrator-for-woocommerce.pot`
@@ -81,7 +82,7 @@ Updated by every pull request. The next Claude session starts here. This reposit
 1. The plugin is approved on WordPress.org (2026-11-30). Releasing is publishing a GitHub release for the tag
    `vX.Y.Z`: `.github/workflows/wordpress-org.yml` puts it in SVN (`trunk/` and `tags/X.Y.Z`) and attaches the zip.
    Its SVN password is the secret `SVN_PASSWORD` of the environment `wordpress-org` (release tags `v*` only), set
-   by the owner. 2.0.2 went out through it on 2026-11-30, 2.1.0 and 2.1.1 on 2026-12-07.
+   by the owner. 2.0.2 went out through it on 2026-11-30, 2.1.0 and 2.1.1 on 2026-12-07, 2.1.2 on 2026-12-13.
 2. The directory page has no banner, icon or screenshots yet: they go in SVN's `assets/` folder (the Plugin
    Assets handbook page), which this workflow does not touch. Adding them is the owner's choice.
 3. WordPress 7.2 is due on 2026-12-08: the next Compatibility run opens the issue "Compatibility check" for it.
