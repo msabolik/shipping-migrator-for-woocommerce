@@ -5,7 +5,15 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.1.1] — 2026-12-07
+## [2.1.2] - 2026-12-13
+
+### Changed
+- The admin screen and the import log use colons instead of long dashes, and
+  the log's section headings ("Shipping Classes", "Shipping Zones", "General
+  Shipping Settings") no longer have dashes around them. Translations of the
+  changed strings need updating.
+
+## [2.1.1] - 2026-12-07
 
 ### Fixed
 - A dry run with "Create missing shipping classes" now shows what the import
@@ -17,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The flat rate's "Shipping class costs" heading is no longer reported as a
   skipped setting, nor as a changed value.
 
-## [2.1.0] — 2026-12-07
+## [2.1.0] - 2026-12-07
 
 ### Fixed
 - Costs are stored as plain numbers, as WooCommerce's admin stores them when a
@@ -62,7 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the file does not set, as before; on an update, settings the method had
   that the file does not set are not kept.
 
-## [2.0.2] — 2026-11-29
+## [2.0.2] - 2026-11-29
 
 Checked against the Plugin Handbook and the Plugins Team's list of common
 issues on developer.wordpress.org, and against the WordPress Codex.
@@ -99,7 +107,7 @@ issues on developer.wordpress.org, and against the WordPress Codex.
 - The readme and the admin screen's notes still said that a per-class cost
   whose class cannot be matched is kept; since 2.0.1 it is skipped.
 
-## [2.0.1] — 2026-11-28
+## [2.0.1] - 2026-11-28
 
 ### Changed
 - An import file is sanitised and validated before anything in it is stored.
@@ -116,7 +124,7 @@ issues on developer.wordpress.org, and against the WordPress Codex.
 - A `class_cost_<id>` key whose shipping class cannot be matched on the target
   site is skipped. Kept, it would point at whatever class has that ID there.
 
-## [2.0.0] — 2026-11-24
+## [2.0.0] - 2026-11-24
 
 ### Changed
 - Renamed from "WC Shipping Migrator" to "Shipping Migrator for WooCommerce" for
@@ -131,7 +139,7 @@ issues on developer.wordpress.org, and against the WordPress Codex.
 - The plugin no longer loads its translations itself: WordPress loads them
   (from translate.wordpress.org) on its own.
 
-## [1.2.1] — 2026-11-24
+## [1.2.1] - 2026-11-24
 
 ### Added
 - Compatibility with the WooCommerce Cart and Checkout blocks is declared (the
@@ -145,7 +153,7 @@ issues on developer.wordpress.org, and against the WordPress Codex.
 - The import reads the uploaded file's `$_FILES` entry right after its nonce and
   capability checks and passes it on, instead of reading it in a helper.
 
-## [1.2.0] — 2026-08-26
+## [1.2.0] - 2026-08-26
 
 First public release.
 
@@ -179,7 +187,7 @@ First public release.
   against a snapshot taken before the import loop, so a file that legitimately
   contains two methods of the same type into an empty zone still imports both.
 
-## [1.1.0] — Internal
+## [1.1.0] - Internal
 
 ### Added
 - Shipping class cost remapping (`class_cost_XX`) via slug matching.
@@ -187,7 +195,7 @@ First public release.
 - Skip-existing-zones option.
 - Opt-in import of general shipping settings.
 
-## [1.0.0] — Internal
+## [1.0.0] - Internal
 
 Initial working version: export and import of shipping zones, methods,
 classes and settings.

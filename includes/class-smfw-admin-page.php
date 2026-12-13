@@ -173,32 +173,32 @@ class SMFW_Admin_Page {
 					<div class="smfw-options">
 						<label>
 							<input type="checkbox" name="smfw_dry_run" value="1" checked>
-							<?php echo wp_kses( __( '<strong>Dry run</strong> — preview what will be imported without making changes', 'shipping-migrator-for-woocommerce' ), self::INLINE_HTML ); ?>
+							<?php echo wp_kses( __( '<strong>Dry run</strong>: preview what will be imported without making changes', 'shipping-migrator-for-woocommerce' ), self::INLINE_HTML ); ?>
 						</label>
 						<label>
 							<input type="checkbox" name="smfw_create_classes" value="1">
-							<?php echo wp_kses( __( "<strong>Create missing shipping classes</strong> — create the file's classes that this site lacks (matched by slug); unchecked, their costs are skipped and listed as warnings", 'shipping-migrator-for-woocommerce' ), self::INLINE_HTML ); ?>
+							<?php echo wp_kses( __( "<strong>Create missing shipping classes</strong>: create the file's classes that this site lacks (matched by slug); unchecked, their costs are skipped and listed as warnings", 'shipping-migrator-for-woocommerce' ), self::INLINE_HTML ); ?>
 						</label>
 						<fieldset>
 							<legend><strong><?php esc_html_e( 'Zones that already exist here (matched by name):', 'shipping-migrator-for-woocommerce' ); ?></strong></legend>
 							<label>
 								<input type="radio" name="smfw_existing_zones" value="skip" checked>
-								<?php echo wp_kses( __( '<strong>Skip</strong> — leave them as they are', 'shipping-migrator-for-woocommerce' ), self::INLINE_HTML ); ?>
+								<?php echo wp_kses( __( '<strong>Skip</strong>: leave them as they are', 'shipping-migrator-for-woocommerce' ), self::INLINE_HTML ); ?>
 							</label>
 							<label>
 								<input type="radio" name="smfw_existing_zones" value="update">
-								<?php echo wp_kses( __( '<strong>Update</strong> — make their locations, order and methods those of the file: methods are updated in place, added, or removed when the file does not have them (also for the zone "Locations not covered by your other zones")', 'shipping-migrator-for-woocommerce' ), self::INLINE_HTML ); ?>
+								<?php echo wp_kses( __( '<strong>Update</strong>: make their locations, order and methods those of the file; methods are updated in place, added, or removed when the file does not have them (also for the zone "Locations not covered by your other zones")', 'shipping-migrator-for-woocommerce' ), self::INLINE_HTML ); ?>
 							</label>
 							<label>
 								<input type="radio" name="smfw_existing_zones" value="add">
-								<?php echo wp_kses( __( '<strong>Add a copy</strong> — create a second zone with the same name', 'shipping-migrator-for-woocommerce' ), self::INLINE_HTML ); ?>
+								<?php echo wp_kses( __( '<strong>Add a copy</strong>: create a second zone with the same name', 'shipping-migrator-for-woocommerce' ), self::INLINE_HTML ); ?>
 							</label>
 						</fieldset>
 						<label>
 							<input type="checkbox" name="smfw_import_general" value="1">
 							<?php
 							echo wp_kses(
-								__( "<strong>Import general shipping settings</strong> — overwrite this site's selling/shipping country restrictions and other general options (leave unchecked to import only zones, methods and classes)", 'shipping-migrator-for-woocommerce' ),
+								__( "<strong>Import general shipping settings</strong>: overwrite this site's selling/shipping country restrictions and other general options (leave unchecked to import only zones, methods and classes)", 'shipping-migrator-for-woocommerce' ),
 								self::INLINE_HTML
 							);
 							?>
@@ -241,7 +241,7 @@ class SMFW_Admin_Page {
 					<li>
 						<?php
 						echo wp_kses(
-							__( '<strong>Zone 0</strong> ("Locations not covered by your other zones") always exists — the plugin imports its methods but will not duplicate the zone itself.', 'shipping-migrator-for-woocommerce' ),
+							__( '<strong>Zone 0</strong> ("Locations not covered by your other zones") always exists: the plugin imports its methods but will not duplicate the zone itself.', 'shipping-migrator-for-woocommerce' ),
 							self::INLINE_HTML
 						);
 						?>

@@ -5,7 +5,7 @@ Tags: woocommerce, shipping, shipping zones, export, import
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.1.1
+Stable tag: 2.1.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,6 +49,9 @@ Files exported before version 2.1.0 do not record the source's number format. In
 It contains your store's shipping configuration and its address. Treat it like any other configuration backup.
 
 == Changelog ==
+
+= 2.1.2 =
+* The admin screen and the import log use colons instead of long dashes.
 
 = 2.1.1 =
 * A dry run with "Create missing shipping classes" checked now lists the costs of the classes it would create and the "no class" cost and calculation type, as the import stores them, instead of reporting such methods as unchanged or those settings as skipped.
