@@ -3,7 +3,7 @@
  * Plugin Name:          Shipping Migrator for WooCommerce
  * Plugin URI:           https://github.com/msabolik/shipping-migrator-for-woocommerce
  * Description:          Export and import WooCommerce shipping zones, methods, classes and settings, with per-class costs remapped to the target site.
- * Version:              2.1.1
+ * Version:              2.1.2
  * Requires at least:    6.0
  * Requires PHP:         7.4
  * Author:               Marko Sabolić
@@ -48,7 +48,7 @@
  * The genuinely hard part is shipping class costs. A flat rate method stores
  * per-class costs under keys like `class_cost_42`, where 42 is the *term ID*
  * of a shipping class on the source site. Term IDs are assigned by
- * auto-increment and are meaningless across installations — class 42 on the
+ * auto-increment and are meaningless across installations: class 42 on the
  * source might be class 17 on the target, or might not exist at all.
  *
  * This plugin exports the shipping classes alongside their term IDs, then on
@@ -86,7 +86,7 @@ defined( 'ABSPATH' ) || exit;
  * Used for cache busting the admin stylesheet and stamped into export files
  * so an importer can tell which version produced the data.
  */
-define( 'SMFW_VERSION', '2.1.1' );
+define( 'SMFW_VERSION', '2.1.2' );
 
 /** Absolute path to the main plugin file, for hooks that need it. */
 define( 'SMFW_PLUGIN_FILE', __FILE__ );
@@ -117,7 +117,7 @@ define( 'SMFW_FORMAT_ID', 'wc-shipping-migrator' );
  * with the Cart and Checkout blocks.
  *
  * This plugin never touches orders, the cart or the checkout, so it is
- * compatible with both by definition — but WooCommerce lists any plugin that
+ * compatible with both by definition, but WooCommerce lists any plugin that
  * has not explicitly declared support as "incompatible" (under Settings →
  * Advanced → Features, and in the editor of the Cart and Checkout pages).
  * Declaring it keeps those screens clean.
@@ -143,7 +143,7 @@ add_action( 'before_woocommerce_init', 'smfw_declare_woocommerce_compatibility' 
  * friends. The `Requires Plugins: woocommerce` header stops WordPress 6.5+
  * from activating this plugin without WooCommerce, but that header is
  * advisory on older installs and does not protect against WooCommerce being
- * deactivated afterwards — hence the runtime check as well.
+ * deactivated afterwards, hence the runtime check as well.
  *
  * @return void
  */

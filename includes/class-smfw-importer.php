@@ -258,7 +258,7 @@ class SMFW_Importer {
 		$this->flush_shipping_caches();
 
 		$prefix = $this->dry_run
-			? __( '🔍 DRY RUN complete — nothing was changed.', 'shipping-migrator-for-woocommerce' )
+			? __( '🔍 DRY RUN complete: nothing was changed.', 'shipping-migrator-for-woocommerce' )
 			: __( '✅ Import complete!', 'shipping-migrator-for-woocommerce' );
 
 		SMFW_Notices::add(
@@ -279,7 +279,7 @@ class SMFW_Importer {
 	 * @return void
 	 */
 	private function import_shipping_classes( array $data ) {
-		$this->log[] = '<strong>' . esc_html__( '— Shipping Classes —', 'shipping-migrator-for-woocommerce' ) . '</strong>';
+		$this->log[] = '<strong>' . esc_html__( 'Shipping Classes', 'shipping-migrator-for-woocommerce' ) . '</strong>';
 
 		if ( empty( $data['shipping_classes'] ) ) {
 			$this->log[] = esc_html__( 'No shipping classes in export file.', 'shipping-migrator-for-woocommerce' );
@@ -292,7 +292,7 @@ class SMFW_Importer {
 			if ( $existing ) {
 				$this->log[] = sprintf(
 					/* translators: 1: class name, 2: class slug, 3: term ID. */
-					esc_html__( '⏭ Class "%1$s" already exists (slug: %2$s, ID %3$d) — skipped.', 'shipping-migrator-for-woocommerce' ),
+					esc_html__( '⏭ Class "%1$s" already exists (slug: %2$s, ID %3$d): skipped.', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $class['name'] ),
 					esc_html( $class['slug'] ),
 					(int) $existing->term_id
@@ -417,7 +417,7 @@ class SMFW_Importer {
 	 */
 	private function import_shipping_zones( array $data ) {
 		$this->log[] = '';
-		$this->log[] = '<strong>' . esc_html__( '— Shipping Zones —', 'shipping-migrator-for-woocommerce' ) . '</strong>';
+		$this->log[] = '<strong>' . esc_html__( 'Shipping Zones', 'shipping-migrator-for-woocommerce' ) . '</strong>';
 
 		if ( empty( $data['shipping_zones'] ) ) {
 			$this->log[] = esc_html__( 'No shipping zones in export file.', 'shipping-migrator-for-woocommerce' );
@@ -426,11 +426,11 @@ class SMFW_Importer {
 
 		foreach ( $data['shipping_zones'] as $zone_data ) {
 			if ( $zone_data['is_zone_zero'] ) {
-				// Zone 0 cannot be created or duplicated — it is always there.
+				// Zone 0 cannot be created or duplicated: it is always there.
 				// Only its methods are importable.
 				$this->log[] = sprintf(
 					/* translators: %s: zone name. */
-					esc_html__( 'ℹ Zone 0 ("%s") — default zone, importing methods only.', 'shipping-migrator-for-woocommerce' ),
+					esc_html__( 'ℹ Zone 0 ("%s"): default zone, importing methods only.', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $zone_data['name'] )
 				);
 
@@ -452,7 +452,7 @@ class SMFW_Importer {
 			if ( $existing_zone ) {
 				$this->log[] = sprintf(
 					/* translators: 1: zone name, 2: zone ID. */
-					esc_html__( '⏭ Zone "%1$s" already exists (ID %2$d) — skipped.', 'shipping-migrator-for-woocommerce' ),
+					esc_html__( '⏭ Zone "%1$s" already exists (ID %2$d): skipped.', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $zone_data['name'] ),
 					(int) $existing_zone->get_id()
 				);
@@ -553,7 +553,7 @@ class SMFW_Importer {
 
 		if ( ! $changes ) {
 			/* translators: 1: zone name, 2: zone ID. */
-			$message = esc_html__( '✔ Zone "%1$s" (ID %2$d) — locations and order unchanged', 'shipping-migrator-for-woocommerce' );
+			$message = esc_html__( '✔ Zone "%1$s" (ID %2$d): locations and order unchanged', 'shipping-migrator-for-woocommerce' );
 		} elseif ( $this->dry_run ) {
 			/* translators: 1: zone name, 2: zone ID. */
 			$message = esc_html__( '🔍 Would update zone "%1$s" (ID %2$d)', 'shipping-migrator-for-woocommerce' );
@@ -590,7 +590,7 @@ class SMFW_Importer {
 		 *
 		 * Named zones are protected by the "Skip" choice for existing zones: if
 		 * the zone already exists, the whole iteration is skipped before we get
-		 * here. Zone 0 cannot work that way — it always exists, so without a
+		 * here. Zone 0 cannot work that way: it always exists, so without a
 		 * guard every re-import would append another copy of its methods.
 		 *
 		 * The snapshot is taken once, BEFORE the loop, so that methods added
@@ -620,7 +620,7 @@ class SMFW_Importer {
 			if ( in_array( $method_data['method_id'], $existing_method_ids, true ) ) {
 				$this->log[] = self::INDENT . sprintf(
 					/* translators: 1: method title, 2: method ID. */
-					esc_html__( '⏭ Method "%1$s" (%2$s) already present in this zone — skipped to avoid a duplicate.', 'shipping-migrator-for-woocommerce' ),
+					esc_html__( '⏭ Method "%1$s" (%2$s) already present in this zone: skipped to avoid a duplicate.', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $method_data['title'] ),
 					esc_html( $method_data['method_id'] )
 				);
@@ -683,7 +683,7 @@ class SMFW_Importer {
 
 		$this->log[] = self::INDENT . sprintf(
 			/* translators: 1: method title, 2: method ID. */
-			esc_html__( '⏭ Method "%1$s" (%2$s) is not available on this site — skipped.', 'shipping-migrator-for-woocommerce' ),
+			esc_html__( '⏭ Method "%1$s" (%2$s) is not available on this site: skipped.', 'shipping-migrator-for-woocommerce' ),
 			esc_html( $method_data['title'] ),
 			esc_html( $method_data['method_id'] )
 		);
@@ -702,7 +702,7 @@ class SMFW_Importer {
 		if ( $this->dry_run ) {
 			$this->log[] = self::INDENT . sprintf(
 				/* translators: 1: method ID, 2: method title. */
-				esc_html__( '🔍 Would add method "%1$s" — %2$s', 'shipping-migrator-for-woocommerce' ),
+				esc_html__( '🔍 Would add method "%1$s": %2$s', 'shipping-migrator-for-woocommerce' ),
 				esc_html( $method_data['method_id'] ),
 				esc_html( $method_data['title'] )
 			);
@@ -738,7 +738,7 @@ class SMFW_Importer {
 
 		$this->log[] = self::INDENT . sprintf(
 			/* translators: 1: method title, 2: method ID, 3: enabled or disabled, 4: instance ID. */
-			esc_html__( '✅ Added method "%1$s" (%2$s, instance %4$d) — %3$s', 'shipping-migrator-for-woocommerce' ),
+			esc_html__( '✅ Added method "%1$s" (%2$s, instance %4$d): %3$s', 'shipping-migrator-for-woocommerce' ),
 			esc_html( $method_data['title'] ),
 			esc_html( $method_data['method_id'] ),
 			$this->is_method_enabled( $method_data )
@@ -781,7 +781,7 @@ class SMFW_Importer {
 
 		if ( ! $changes ) {
 			/* translators: 1: method title, 2: method ID, 3: instance ID. */
-			$message = esc_html__( '✔ Method "%1$s" (%2$s, instance %3$d) — unchanged', 'shipping-migrator-for-woocommerce' );
+			$message = esc_html__( '✔ Method "%1$s" (%2$s, instance %3$d): unchanged', 'shipping-migrator-for-woocommerce' );
 		} elseif ( $this->dry_run ) {
 			/* translators: 1: method title, 2: method ID, 3: instance ID. */
 			$message = esc_html__( '🔍 Would update method "%1$s" (%2$s, instance %3$d)', 'shipping-migrator-for-woocommerce' );
@@ -817,10 +817,10 @@ class SMFW_Importer {
 	private function remove_method( WC_Shipping_Zone $zone, WC_Shipping_Method $method ) {
 		if ( $this->dry_run ) {
 			/* translators: 1: method title, 2: method ID, 3: instance ID. */
-			$message = esc_html__( '🔍 Would remove method "%1$s" (%2$s, instance %3$d) — not in the file', 'shipping-migrator-for-woocommerce' );
+			$message = esc_html__( '🔍 Would remove method "%1$s" (%2$s, instance %3$d): not in the file', 'shipping-migrator-for-woocommerce' );
 		} else {
 			/* translators: 1: method title, 2: method ID, 3: instance ID. */
-			$message    = esc_html__( '🗑 Removed method "%1$s" (%2$s, instance %3$d) — not in the file', 'shipping-migrator-for-woocommerce' );
+			$message    = esc_html__( '🗑 Removed method "%1$s" (%2$s, instance %3$d): not in the file', 'shipping-migrator-for-woocommerce' );
 			$option_key = $method->get_instance_option_key();
 
 			if ( $zone->delete_shipping_method( $method->get_instance_id() ) && '' !== $option_key ) {
@@ -946,7 +946,7 @@ class SMFW_Importer {
 			case SMFW_Class_Cost_Mapper::MISSING:
 				return sprintf(
 					/* translators: 1: settings key, 2: class slug. */
-					esc_html__( '⚠ %1$s (class "%2$s") — no matching class on this site, skipped', 'shipping-migrator-for-woocommerce' ),
+					esc_html__( '⚠ %1$s (class "%2$s"): no matching class on this site, skipped', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $event['key'] ),
 					esc_html( $event['slug'] )
 				);
@@ -954,7 +954,7 @@ class SMFW_Importer {
 
 		return sprintf(
 			/* translators: %s: settings key. */
-			esc_html__( '⚠ %s — its class no longer exists on the source site, skipped', 'shipping-migrator-for-woocommerce' ),
+			esc_html__( '⚠ %s: its class no longer exists on the source site, skipped', 'shipping-migrator-for-woocommerce' ),
 			esc_html( $event['key'] )
 		);
 	}
@@ -1107,7 +1107,7 @@ class SMFW_Importer {
 	 * Write a method instance's enabled flag and sort order.
 	 *
 	 * WooCommerce exposes no public API for setting these on an existing
-	 * instance — add_shipping_method() always creates the row enabled and at
+	 * instance: add_shipping_method() always creates the row enabled and at
 	 * the end of the order. A direct table write is the available option; the
 	 * table name is prefixed properly and every value is format-bound, so this
 	 * is safe despite bypassing the CRUD layer.
@@ -1157,10 +1157,10 @@ class SMFW_Importer {
 	 */
 	private function import_general_settings( array $data ) {
 		$this->log[] = '';
-		$this->log[] = '<strong>' . esc_html__( '— General Shipping Settings —', 'shipping-migrator-for-woocommerce' ) . '</strong>';
+		$this->log[] = '<strong>' . esc_html__( 'General Shipping Settings', 'shipping-migrator-for-woocommerce' ) . '</strong>';
 
 		if ( ! $this->import_general ) {
-			$this->log[] = esc_html__( '⏭ Skipped — "Import general shipping settings" was not checked.', 'shipping-migrator-for-woocommerce' );
+			$this->log[] = esc_html__( '⏭ Skipped: "Import general shipping settings" was not checked.', 'shipping-migrator-for-woocommerce' );
 			return;
 		}
 
@@ -1175,7 +1175,7 @@ class SMFW_Importer {
 			if ( ! in_array( $key, SMFW_Exporter::GENERAL_SETTING_KEYS, true ) ) {
 				$this->log[] = sprintf(
 					/* translators: %s: option name. */
-					esc_html__( '⚠ %s — not a recognised shipping option, skipped.', 'shipping-migrator-for-woocommerce' ),
+					esc_html__( '⚠ %s: not a recognised shipping option, skipped.', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $key )
 				);
 				continue;
@@ -1186,7 +1186,7 @@ class SMFW_Importer {
 			if ( null === $value ) {
 				$this->log[] = sprintf(
 					/* translators: %s: option name. */
-					esc_html__( '⚠ %s — not a valid value for this option on this site, skipped.', 'shipping-migrator-for-woocommerce' ),
+					esc_html__( '⚠ %s: not a valid value for this option on this site, skipped.', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $key )
 				);
 				continue;
@@ -1251,7 +1251,7 @@ class SMFW_Importer {
 
 			$this->log[] = sprintf(
 				/* translators: 1: location type, 2: location code, 3: zone name. */
-				esc_html__( '⚠ Location %1$s "%2$s" of zone "%3$s" does not exist on this site — skipped.', 'shipping-migrator-for-woocommerce' ),
+				esc_html__( '⚠ Location %1$s "%2$s" of zone "%3$s" does not exist on this site: skipped.', 'shipping-migrator-for-woocommerce' ),
 				esc_html( $location['type'] ),
 				esc_html( $location['code'] ),
 				esc_html( $zone_name )

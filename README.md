@@ -1,6 +1,6 @@
 # Shipping Migrator for WooCommerce
 
-Move WooCommerce shipping zones, methods, classes and their settings from one site to another — without rebuilding them by hand, and without the per-class costs silently pointing at the wrong classes.
+Move WooCommerce shipping zones, methods, classes and their settings from one site to another, without rebuilding them by hand, and without the per-class costs silently pointing at the wrong classes.
 
 ![WordPress](https://img.shields.io/badge/WordPress-6.0%2B-21759b)
 ![WooCommerce](https://img.shields.io/badge/WooCommerce-7.0%2B-96588a)
@@ -27,7 +27,7 @@ A generic content exporter copies posts and terms. It doesn't touch custom table
 class_cost_42  =>  "5.00"
 ```
 
-`42` is the *term ID* of a shipping class **on the source site**. Term IDs come from an auto-increment column, so they're meaningless anywhere else — class 42 on the source might be a different class on the target, or might not exist at all.
+`42` is the *term ID* of a shipping class **on the source site**. Term IDs come from an auto-increment column, so they're meaningless anywhere else: class 42 on the source might be a different class on the target, or might not exist at all.
 
 Copy those settings verbatim and you get a shipping method that charges the wrong rates. It doesn't error. It doesn't warn. It just quietly bills customers incorrectly until somebody notices.
 
@@ -45,8 +45,8 @@ Every rewritten key is reported in the import log:
 ```
 ↔ class_cost_42 → class_cost_17 (class "fragile")
 ↔ class_cost_51 → class_cost_23 (class "bulky")
-⚠ class_cost_88 (class "cold-chain") — no matching class on this site, skipped
-⚠ class_cost_93 — its class no longer exists on the source site, skipped
+⚠ class_cost_88 (class "cold-chain"): no matching class on this site, skipped
+⚠ class_cost_93: its class no longer exists on the source site, skipped
 ```
 
 Keys that can't be resolved are **skipped and flagged**. Kept under the old ID, a cost would apply to whatever class happens to have that ID on the target site, or to none. The log line tells you which cost to set by hand.
@@ -70,14 +70,14 @@ In a formula only a thousand separator between digits (groups of three) is remov
 
 ## What it handles
 
-- **Shipping classes** — the class definitions themselves (name, slug, description), created by slug if you check "Create missing shipping classes"; existing ones are left alone
-- **Shipping zones** — name, sort order and all location rules (country, state, postcode, continent)
-- **Zone 0** — the implicit "Locations not covered by your other zones" zone, whose methods are usually a store's fallback rates and are easy to lose in a migration. Guarded against duplication on re-import (it always exists, so it is never "skipped"), or updated like any other zone with "Update"
-- **Shipping methods** — every instance with its full settings, enabled state and sort order
-- **Shipping class costs** — remapped as described above
-- **Costs** — stored as plain numbers, as described above
-- **General shipping options** — opt-in, off by default
-- **Cache invalidation** — WooCommerce shipping transients are flushed after import
+- **Shipping classes**: the class definitions themselves (name, slug, description), created by slug if you check "Create missing shipping classes"; existing ones are left alone
+- **Shipping zones**: name, sort order and all location rules (country, state, postcode, continent)
+- **Zone 0**: the implicit "Locations not covered by your other zones" zone, whose methods are usually a store's fallback rates and are easy to lose in a migration. Guarded against duplication on re-import (it always exists, so it is never "skipped"), or updated like any other zone with "Update"
+- **Shipping methods**: every instance with its full settings, enabled state and sort order
+- **Shipping class costs**: remapped as described above
+- **Costs**: stored as plain numbers, as described above
+- **General shipping options**: opt-in, off by default
+- **Cache invalidation**: WooCommerce shipping transients are flushed after import
 
 ## What it deliberately doesn't do
 
@@ -119,7 +119,7 @@ Go to **WooCommerce → Shipping Migrator** on the source site and click **Expor
 wc-shipping-export-shop-example-com-2026-08-26-141530.json
 ```
 
-The file is pretty-printed so you can read and diff it before importing. It contains your store's shipping configuration and its URL — treat it as you would any other configuration backup and don't commit it to a repository.
+The file is pretty-printed so you can read and diff it before importing. It contains your store's shipping configuration and its URL. Treat it as you would any other configuration backup and don't commit it to a repository.
 
 ### Import
 
@@ -152,10 +152,10 @@ The interesting code is `SMFW_Class_Cost_Mapper::map()`.
 Import runs in a fixed order, and the order is load-bearing:
 
 1. **Shipping classes are imported first.** If you checked "Create missing shipping classes", any class in the file that doesn't already exist here (matched by slug) is created.
-2. **The slug → term ID map is rebuilt** from the classes now present on this site — including the ones just created. Building this map before step 1 would miss them.
+2. **The slug → term ID map is rebuilt** from the classes now present on this site, including the ones just created. Building this map before step 1 would miss them.
 3. **Zones and methods are imported.** As each method's settings are written, every `class_cost_<digits>` key is passed through the two-hop lookup.
 
-The regex is deliberately strict — `/^class_cost_(\d+)$/` — so a setting that merely happens to contain that substring is never touched. Anything that isn't an exact match passes through unmodified.
+The regex is deliberately strict (`/^class_cost_(\d+)$/`), so a setting that merely happens to contain that substring is never touched. Anything that isn't an exact match passes through unmodified.
 
 Zone 0 is special-cased throughout. `WC_Shipping_Zones::get_zones()` omits it because it isn't a real row that can be created or deleted, but it can still hold methods. The exporter adds it explicitly with an `is_zone_zero` flag; the importer sees the flag and attaches methods to the existing zone instead of trying to create one.
 
@@ -164,8 +164,8 @@ Zone 0 is special-cased throughout. `WC_Shipping_Zones::get_zones()` omits it be
 - **Zone matching is by name.** Two zones with the same name on the target can't be told apart. WooCommerce stores no stable cross-site identifier for zones, so name is the only available handle.
 - **Shipping classes are matched by slug.** Renaming a class between sites is fine; changing its slug isn't.
 - **Product-to-class assignments are not migrated.** The plugin moves shipping *configuration*, not catalogue data. It rewires the per-class costs and, when "Create missing shipping classes" is checked, creates the classes the target lacks, but which products belong to which class is a product-level taxonomy relationship, and products are outside this plugin's scope. After importing, assign products to their classes with your usual product import, or in bulk from **Products → All Products**.
-- **Existing classes are skipped, not updated.** If a class with the same slug already exists on the target, its name and description are left as they are. The slug is what the cost remapping needs, so a mismatched label is cosmetic — but it won't be reconciled for you.
-- **Third-party method settings are validated, not remapped.** They go through the method's own field validation like any other, but if a shipping plugin stores its own references to local IDs — carrier accounts, package templates — those aren't rewritten. Only `class_cost_*` keys are understood.
+- **Existing classes are skipped, not updated.** If a class with the same slug already exists on the target, its name and description are left as they are. The slug is what the cost remapping needs, so a mismatched label is cosmetic, but it won't be reconciled for you.
+- **Third-party method settings are validated, not remapped.** They go through the method's own field validation like any other, but if a shipping plugin stores its own references to local IDs (carrier accounts, package templates), those aren't rewritten. Only `class_cost_*` keys are understood.
 - **Zones are updated only by name.** "Update" finds a zone by name, and pairs methods by type and order; a renamed zone is created anew, and a method moved between zones is removed from one and added to the other.
 - **Zone 0 duplicate guard is by method type, not instance.** With "Skip" or "Add a copy", a method is skipped if zone 0 already contains one of that type. "Update" pairs them instead.
 - **With "Add a copy", methods are always added.** The copy of a zone gets its own copy of each method.
@@ -222,9 +222,9 @@ Please report a security issue privately, not in a public issue: see [SECURITY.m
 
 GPL-2.0-or-later. See [LICENSE](LICENSE). No third-party code is bundled ([CREDITS.md](CREDITS.md)).
 
-Because this plugin calls WordPress and WooCommerce functions it's a derivative work of GPL code, so GPL is the only correct licence here — not a matter of preference.
+Because this plugin calls WordPress and WooCommerce functions it's a derivative work of GPL code, so GPL is the only correct licence here, not a matter of preference.
 
 ## Author
 
-**Marko Sabolić** — IT consultant, WooCommerce and Linux infrastructure.
+**Marko Sabolić**: IT consultant, WooCommerce and Linux infrastructure.
 [GitHub](https://github.com/msabolik) · [LinkedIn](https://www.linkedin.com/in/msabolik/)

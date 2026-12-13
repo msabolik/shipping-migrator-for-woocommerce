@@ -188,7 +188,7 @@ class SMFW_Import_Sanitizer {
 			if ( ! isset( $fields[ $key ] ) ) {
 				$log[] = sprintf(
 					/* translators: %s: settings key. */
-					esc_html__( '⚠ %s — not a setting of this method on this site, skipped', 'shipping-migrator-for-woocommerce' ),
+					esc_html__( '⚠ %s: not a setting of this method on this site, skipped', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $key )
 				);
 				continue;
@@ -203,7 +203,7 @@ class SMFW_Import_Sanitizer {
 			} catch ( Exception $e ) {
 				$log[] = sprintf(
 					/* translators: 1: settings key, 2: reason. */
-					esc_html__( '⚠ %1$s — invalid value (%2$s), skipped', 'shipping-migrator-for-woocommerce' ),
+					esc_html__( '⚠ %1$s: invalid value (%2$s), skipped', 'shipping-migrator-for-woocommerce' ),
 					esc_html( $key ),
 					esc_html( wp_strip_all_tags( $e->getMessage() ) )
 				);
@@ -229,7 +229,7 @@ class SMFW_Import_Sanitizer {
 		if ( SMFW_Number_Format::UNREADABLE === $result['status'] ) {
 			$log[] = sprintf(
 				/* translators: 1: settings key, 2: value. */
-				esc_html__( '⚠ %1$s — "%2$s" is not a number in the source\'s number format; it is checked as it is', 'shipping-migrator-for-woocommerce' ),
+				esc_html__( '⚠ %1$s: "%2$s" is not a number in the source\'s number format; it is checked as it is', 'shipping-migrator-for-woocommerce' ),
 				esc_html( $key ),
 				esc_html( (string) $value )
 			);

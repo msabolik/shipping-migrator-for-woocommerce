@@ -13,10 +13,10 @@ defined( 'ABSPATH' ) || exit;
  * Collects three separate things, because WooCommerce keeps them in three
  * different places:
  *
- *   1. Shipping classes  — terms in the `product_shipping_class` taxonomy.
- *   2. Shipping zones    — rows in the `woocommerce_shipping_zone*` tables,
- *                          read through the WC_Shipping_Zone API.
- *   3. General settings  — plain `wp_options` rows.
+ *   1. Shipping classes: terms in the `product_shipping_class` taxonomy.
+ *   2. Shipping zones: rows in the `woocommerce_shipping_zone*` tables,
+ *      read through the WC_Shipping_Zone API.
+ *   3. General settings: plain `wp_options` rows.
  *
  * Method *instance* settings are the awkward case: WooCommerce exposes the
  * method object but the configured values live in an option keyed by instance
@@ -158,7 +158,7 @@ class SMFW_Exporter {
 	 *
 	 * WC_Shipping_Zones::get_zones() deliberately omits zone 0 ("Locations not
 	 * covered by your other zones") because it is not a real row that can be
-	 * created or deleted — it always exists. It can still hold methods,
+	 * created or deleted: it always exists. It can still hold methods,
 	 * though, and those methods are usually the store's fallback rates, so
 	 * skipping it would silently lose configuration.
 	 *
@@ -187,7 +187,7 @@ class SMFW_Exporter {
 	private function collect_zone( WC_Shipping_Zone $zone, $is_zone_zero ) {
 		$locations = array();
 
-		// Zone 0 has no locations by definition — it is whatever is left over.
+		// Zone 0 has no locations by definition: it is whatever is left over.
 		// Asking for its locations returns nothing useful, so skip the call.
 		if ( ! $is_zone_zero ) {
 			foreach ( $zone->get_zone_locations() as $location ) {
@@ -212,7 +212,7 @@ class SMFW_Exporter {
 			 *
 			 * $method->instance_settings is populated lazily and can be stale
 			 * depending on when the object was built, so read the option
-			 * directly — it is the source of truth.
+			 * directly: it is the source of truth.
 			 */
 			$instance_option = get_option( $method->get_instance_option_key(), array() );
 

@@ -12,8 +12,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Deliberately thin. It creates the three collaborators and connects them to
  * WordPress; all behaviour lives in those classes. Keeping the wiring in one
- * small file means you can see the plugin's entire surface area — every hook
- * it registers — at a glance.
+ * small file means you can see the plugin's entire surface area (every hook
+ * it registers) at a glance.
  */
 class SMFW_Plugin {
 

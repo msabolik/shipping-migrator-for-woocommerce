@@ -4,6 +4,12 @@ Updated by every pull request. The next Claude session starts here. This reposit
 
 ## State
 
+- Version 2.1.2 (pull request, not released): no long dashes (U+2014) anywhere in the repository, at the owner's
+  request. Translatable strings use a colon where they had a dash, and the import log's three section headings
+  ("Shipping Classes", "Shipping Zones", "General Shipping Settings") lost the dashes around them; README, changelog
+  headings (`## [x.y.z] - date`) and code comments were reworded. `languages/shipping-migrator-for-woocommerce.pot`
+  regenerated with WP-CLI 2.12.0 (102 strings), which also brings in 2.1.1's `cost of the new class "%s"`. Checked
+  in the session: license check, PHP lint, WPCS (0 findings), unit tests (173 checks). No logic changed.
 - Version 2.1.1 (merged and released on WordPress.org on 2026-12-07 through the workflow, with the zip attached to the
   GitHub release): three corrections to the import log. A dry run
   with "Create missing shipping classes" gives the classes it would create stand-in IDs (counting down from
@@ -90,10 +96,6 @@ Updated by every pull request. The next Claude session starts here. This reposit
    changes a published tag. A readme-only update would need its own step that commits `readme.txt` to `trunk/` and
    to the stable tag; that, and the directory's banner and icon in `assets/`, are the owner's choice. The FAQ answer
    on products and classes (it no longer says classes are always created) goes out with 2.1.1.
-7. 2.1.1 changes two log strings (one removed, one added: `cost of the new class "%s"`): regenerate
-   `languages/shipping-migrator-for-woocommerce.pot` with WP-CLI (`wp i18n make-pot`), as for 2.1.0. The session
-   could not run WP-CLI.
-
 ## Open questions for the owner
 
 - None.
