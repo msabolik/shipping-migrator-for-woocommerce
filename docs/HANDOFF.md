@@ -65,6 +65,9 @@ Updated by every pull request. The next Claude session starts here. This reposit
   shipping classes" and "Update", then the same import again: costs stored as plain numbers (`1000.50`), class
   costs remapped, nothing in debug.log from the plugin. `languages/shipping-migrator-for-woocommerce.pot`
   regenerated with WP-CLI (104 strings, no warnings).
+- GitHub Sponsors (2026-12-13): `.github/FUNDING.yml` shows the repository's Sponsor button; `readme.txt` has
+  `Donate link: https://github.com/sponsors/msabolik`, which the directory shows from the next release (see Next
+  steps, item 6). No version bump: nothing in the plugin changed.
 - `CLAUDE.md`: no claude.ai session links in commits, pull requests, issues or comments (2026-11-30).
 
 ## Next steps
