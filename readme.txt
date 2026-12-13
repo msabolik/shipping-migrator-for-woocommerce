@@ -1,5 +1,6 @@
 === Shipping Migrator for WooCommerce ===
 Contributors: msabolik
+Donate link: https://github.com/sponsors/msabolik
 Tags: woocommerce, shipping, shipping zones, export, import
 Requires at least: 6.0
 Tested up to: 7.1
