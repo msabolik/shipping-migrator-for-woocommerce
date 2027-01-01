@@ -37,7 +37,7 @@ jobs:
           min="$(sed -n 's/^[[:space:]*]*Requires PHP:[[:space:]]*\([0-9.]*\).*/\1/p' "$main" | head -1)"
           [ -n "$min" ] || { echo "::error file=${main#./}::no Requires PHP: line in the plugin header"; exit 1; }
           echo "min=$min" >> "$GITHUB_OUTPUT"
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ steps.php.outputs.min }}
           coverage: none
@@ -45,7 +45,7 @@ jobs:
         run: find . -name '*.php' -not -path './vendor/*' -not -path './node_modules/*' -print0 | xargs -0 -r -n1 -P4 php -l -n
       - name: Unit tests (oldest supported)
         run: php tests/run.php
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: latest
           coverage: none
